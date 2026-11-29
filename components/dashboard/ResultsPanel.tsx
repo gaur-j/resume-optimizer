@@ -20,6 +20,7 @@ import type {
 
 import ExportResumeButton from "./ExportResumeButton";
 import SuggestedChanges from "./SuggestedChanges";
+import { FeedbackBar } from "./FeedbackBar";
 
 interface ResultsPanelProps {
   atsAnalysis: ATSAnalysis;
@@ -242,6 +243,7 @@ SCORE OVERVIEW
           </div>
         </div>
       </section>
+      <FeedbackBar overallScore={atsAnalysis.overall_score} />
       {/* =========================================================
       KEYWORD MATCH
       ========================================================= */}

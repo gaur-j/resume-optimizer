@@ -42,7 +42,7 @@ export function MobileSidebar({ user }: { user: AccountUser }) {
                   <Sparkles className="h-4 w-4" strokeWidth={2.25} />
                 </div>
                 <span className="text-xl font-bold text-foreground md:hidden">
-                  Resume<span className="text-primary">AI</span>
+                  Get Resume<span className="text-primary">AI</span>
                 </span>
               </div>
 

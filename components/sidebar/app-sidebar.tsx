@@ -35,14 +35,17 @@ export function AppSidebar({ user }: { user: AccountUser }) {
         {/* Brand */}
         <Link
           href="/"
-          className={cn("flex h-16 items-center gap-2.5 px-5", collapsed && "justify-center px-0")}
+          className={cn(
+            "flex h-16 items-center gap-2.5 px-5",
+            collapsed && "justify-center px-0"
+          )}
         >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/30 ring-1 ring-primary/40">
             <Sparkles className="h-4 w-4" strokeWidth={2.25} />
           </div>
           {!collapsed && (
             <span className="font-mono text-lg font-semibold tracking-tight text-foreground">
-              Resume<span className="text-primary">AI</span>
+              Get Resume<span className="text-primary">AI</span>
             </span>
           )}
         </Link>
@@ -58,7 +61,11 @@ export function AppSidebar({ user }: { user: AccountUser }) {
             )}
           >
             <Plus className="h-4 w-4" />
-            {collapsed ? <span className="sr-only">New scan</span> : <span>New scan</span>}
+            {collapsed ? (
+              <span className="sr-only">New scan</span>
+            ) : (
+              <span>New scan</span>
+            )}
           </Link>
         </div>
 
@@ -87,11 +94,16 @@ export function AppSidebar({ user }: { user: AccountUser }) {
         {/* Upgrade card */}
         {!collapsed && (
           <div className="mx-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
-            <p className="text-sm font-semibold text-foreground">Land more interviews</p>
+            <p className="text-sm font-semibold text-foreground">
+              Land more interviews
+            </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Run more role-matched scans with a credit pack.
             </p>
-            <Link href="/dashboard" className="mt-3 inline-flex text-xs font-semibold text-primary hover:underline">
+            <Link
+              href="/dashboard"
+              className="mt-3 inline-flex text-xs font-semibold text-primary hover:underline"
+            >
               Buy credits →
             </Link>
           </div>

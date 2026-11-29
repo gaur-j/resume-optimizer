@@ -65,19 +65,19 @@ export default async function DashboardLayout({
                 {/* Mobile logo */}
                 <Link
                   href="/dashboard"
-                  aria-label="ResumeAI Dashboard"
+                  aria-label="Get Resume AI Dashboard"
                   className="text-xl font-bold text-foreground"
                 >
-                  Resume<span className="text-primary">AI</span>
+                  Get Resume<span className="text-primary">AI</span>
                 </Link>
 
                 {/* Desktop logo fallback */}
                 <Link
                   href="/dashboard"
-                  aria-label="ResumeAI Dashboard"
+                  aria-label="Get Resume AI Dashboard"
                   className="hidden text-xl font-bold text-foreground md:max-lg:block"
                 >
-                  Resume<span className="text-primary">AI</span>
+                  Get Resume<span className="text-primary">AI</span>
                 </Link>
               </div>
 

@@ -172,7 +172,7 @@ export default function AtsResumeCheckerHubPage() {
               href="/"
               className="text-lg font-bold tracking-tight sm:text-xl"
             >
-              Resume<span className="text-primary">AI</span>
+              Get Resume<span className="text-primary">AI</span>
             </Link>
             <div className="flex items-center gap-2">
               <NavAuthLink

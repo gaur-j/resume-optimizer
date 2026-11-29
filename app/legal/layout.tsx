@@ -14,7 +14,7 @@ export default function LegalLayout({
             href="/"
             className="text-lg font-bold text-foreground font-mono"
           >
-            Resume<span className="text-primary">AI</span>
+            Get Resume<span className="text-primary">AI</span>
           </Link>
           <Link
             href="/"

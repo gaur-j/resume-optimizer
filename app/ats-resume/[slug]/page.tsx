@@ -164,7 +164,7 @@ export default async function RoleATSCheckerPage({ params }: PageProps) {
           "@type": "WebSite",
           "@id": `${APP_URL}/#website`,
           url: APP_URL,
-          name: "Get ResumeAI",
+          name: "Get Resume AI",
         },
       },
       {
@@ -226,7 +226,7 @@ export default async function RoleATSCheckerPage({ params }: PageProps) {
               href="/"
               className="text-lg font-bold tracking-tight sm:text-xl"
             >
-              Resume<span className="text-primary">AI</span>
+              Get Resume<span className="text-primary">AI</span>
             </Link>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <NavAuthLink

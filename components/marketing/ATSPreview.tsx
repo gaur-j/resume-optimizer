@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ResumeUploader } from "@/components/dashboard/ResumeUploader";
 import { AuthCTAButton } from "@/components/auth/AuthTriggers";
 import { trackEvent } from "@/lib/analytics";
+import { SAMPLE_JD, SAMPLE_RESUME } from "./sample-data";
 
 type PreviewResult = {
   overall_score: number;
@@ -34,6 +35,7 @@ export function ATSPreview() {
   const [result, setResult] = useState<PreviewResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [usingSample, setUsingSample] = useState(false);
 
   const canScan =
     resumeText.trim().length >= 50 &&
@@ -106,6 +108,28 @@ export function ATSPreview() {
 
         {!result ? (
           <div className="mx-auto max-w-4xl rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6 lg:p-8">
+            <div className="mb-5 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                No resume or job description handy?
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => {
+                  setResumeText(SAMPLE_RESUME);
+                  setJobDescription(SAMPLE_JD);
+                  setUsingSample(true);
+                  setResult(null);
+                  setError("");
+                  trackEvent("sample_loaded");
+                }}
+              >
+                Try a sample resume + job
+              </Button>
+            </div>
+
             <div className="grid gap-6 lg:grid-cols-2">
               <div>
                 <label className="mb-3 block text-sm font-semibold text-foreground">
@@ -116,10 +140,31 @@ export function ATSPreview() {
                   endpoint="/api/public-extract-pdf"
                   onExtracted={(text) => {
                     setResumeText(text);
+                    setUsingSample(false);
                     setError("");
                   }}
                   disabled={loading}
                 />
+
+                {usingSample && (
+                  <p className="mt-3 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                    Sample loaded: a fictional frontend developer, Alex Morgan.
+                    Upload your own PDF to replace it, or{" "}
+                    <button
+                      type="button"
+                      className="font-medium text-primary underline-offset-4 hover:underline"
+                      onClick={() => {
+                        setResumeText("");
+                        setJobDescription("");
+                        setUsingSample(false);
+                        setResult(null);
+                      }}
+                    >
+                      clear the sample
+                    </button>
+                    .
+                  </p>
+                )}
               </div>
 
               <div>

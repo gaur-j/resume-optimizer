@@ -161,7 +161,7 @@ export default function Home() {
         <nav className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md supports-backdrop-filter:bg-background/75">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
             <div className="text-lg font-bold tracking-tight sm:text-xl">
-              Resume<span className="text-primary">AI</span>
+              Get Resume<span className="text-primary">AI</span>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <NavAuthLink

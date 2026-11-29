@@ -103,7 +103,7 @@ export function SiteFooter() {
           {/* Brand */}
           <div>
             <p className="text-base font-bold tracking-tight text-foreground">
-              Resume<span className="text-primary">AI</span>
+              Get Resume<span className="text-primary">AI</span>
             </p>
             <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
               ATS-focused resume analysis and AI rewrites for job seekers.
