@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getSubscriptionTier } from "@/lib/plan";
 
 export interface RateLimitRule {
   action: string;
@@ -67,6 +68,19 @@ export const ANALYZE_RATE_LIMITS: RateLimitRule[] = [
   { action: "analyze_hourly", maxRequests: 15, windowSeconds: 3600 },
 ];
 
+/** Analyze limits for a subscriber's plan (Pro gets a higher hourly cap). */
+export function analyzeRateLimitsFor(
+  plan: string | null | undefined
+): RateLimitRule[] {
+  const tier = getSubscriptionTier(plan);
+  if (!tier) return ANALYZE_RATE_LIMITS;
+  return ANALYZE_RATE_LIMITS.map((rule) =>
+    rule.action === "analyze_hourly"
+      ? { ...rule, maxRequests: tier.analyzeHourlyLimit }
+      : rule
+  );
+}
+
 /**
  * Rate limit rules for /api/create-order. Each call creates a real Razorpay
  * order and a database row, so unmetered calls would let one account fill
@@ -75,6 +89,12 @@ export const ANALYZE_RATE_LIMITS: RateLimitRule[] = [
 export const CREATE_ORDER_RATE_LIMITS: RateLimitRule[] = [
   { action: "create_order_burst", maxRequests: 3, windowSeconds: 60 },
   { action: "create_order_hourly", maxRequests: 20, windowSeconds: 3600 },
+];
+
+/** Starting a subscription checkout or opening the billing portal. */
+export const BILLING_RATE_LIMITS: RateLimitRule[] = [
+  { action: "billing_burst", maxRequests: 3, windowSeconds: 60 },
+  { action: "billing_hourly", maxRequests: 20, windowSeconds: 3600 },
 ];
 
 /**

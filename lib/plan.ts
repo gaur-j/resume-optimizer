@@ -47,10 +47,13 @@ export function isPaidUser(totalPaidScans: number | null | undefined): boolean {
  */
 export function getSuggestionLimit(
   totalPaidScans: number | null | undefined,
-  isActiveSubscriber = false
+  isActiveSubscriber = false,
+  subscriptionPlan?: string | null
 ): number {
   if (isActiveSubscriber) {
-    return PLAN_TIERS[0].suggestionLimit; // same ceiling as "pack" - see file header
+    const tier = getSubscriptionTier(subscriptionPlan);
+    // Unknown plan on an active subscriber: never less than the "pack" tier.
+    return tier ? tier.suggestionLimit : PLAN_TIERS[0].suggestionLimit;
   }
 
   const total = totalPaidScans ?? 0;
@@ -87,9 +90,9 @@ export function visibleSuggestionCount(
 
 /**
  * Gates paid resume templates (Epic 2) and the top suggestion tier above.
- * Only "active" grants access — see CanonicalSubscriptionStatus in
- * lib/billing/grant.ts, which is the only place this status string is
- * ever written. Accepts a plain row/partial-row shape rather than a
+ * Only "active" grants access. users.subscription_status is written ONLY by
+ * the apply_subscription_event() SQL function (migration 006), which the
+ * signed Dodo webhook calls - never by the browser. Accepts a plain row/partial-row shape rather than a
  * specific ORM type so any caller (a full users-table row, or just the
  * one column selected) can use it without an extra query or a cast.
  */
@@ -97,4 +100,58 @@ export function isSubscriber(
   user: { subscription_status?: string | null } | null | undefined
 ): boolean {
   return user?.subscription_status === "active";
+}
+
+// ---------------------------------------------------------------------------
+// Monthly subscriptions (Dodo Payments). EVERY paid plan includes every
+// feature (all templates, PDF export, all tools). Only the COUNTS differ, and
+// all of them live here - change a number here and nowhere else.
+//
+//   scansPerPeriod      scans added to the balance each paid billing period.
+//                       Unused scans carry over (they are normal credits).
+//   suggestionLimit     rewritten bullets shown per scan (1000 = "all").
+//   analyzeHourlyLimit  abuse guard: analyses allowed per rolling hour.
+//
+// The price is NOT used to charge anyone: the real price is the product you
+// create in the Dodo dashboard. priceUsd is only what the pricing cards show,
+// so keep the two equal.
+// ---------------------------------------------------------------------------
+export type SubscriptionPlan = "base" | "pro";
+
+export interface SubscriptionTier {
+  plan: SubscriptionPlan;
+  label: string;
+  priceUsd: number;
+  scansPerPeriod: number;
+  suggestionLimit: number;
+  analyzeHourlyLimit: number;
+}
+
+export const SUBSCRIPTION_TIERS: Record<SubscriptionPlan, SubscriptionTier> = {
+  base: {
+    plan: "base",
+    label: "Base",
+    priceUsd: 9,
+    scansPerPeriod: 30,
+    suggestionLimit: 10,
+    analyzeHourlyLimit: 15,
+  },
+  pro: {
+    plan: "pro",
+    label: "Pro",
+    priceUsd: 19,
+    scansPerPeriod: 100,
+    suggestionLimit: 1000,
+    analyzeHourlyLimit: 30,
+  },
+};
+
+export function isSubscriptionPlan(value: unknown): value is SubscriptionPlan {
+  return value === "base" || value === "pro";
+}
+
+export function getSubscriptionTier(
+  plan: string | null | undefined
+): SubscriptionTier | null {
+  return isSubscriptionPlan(plan) ? SUBSCRIPTION_TIERS[plan] : null;
 }

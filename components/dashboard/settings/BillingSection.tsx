@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { PlanTier } from "@/lib/plan";
+import { SubscriptionPlans } from "./SubscriptionPlans";
 
 const PLAN_LABELS: Record<PlanTier["name"], string> = {
   free: "Free",
@@ -36,13 +37,7 @@ export function BillingSection({
         </Button>
       </div>
 
-      {/* Stub for the subscription model (Epic 3/4): once that lands,
-          this section should show subscription_status/subscription_plan
-          instead of (or alongside, for legacy credit customers) the
-          lifetime-credit plan above. */}
-      <p className="mt-3 text-xs text-muted-foreground">
-        Subscription plans are coming soon.
-      </p>
+      <SubscriptionPlans />
     </div>
   );
 }

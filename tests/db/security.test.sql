@@ -217,3 +217,129 @@ SELECT tests.ok(
                 AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
                 AND p.proname NOT IN ('consume_scan_credit', 'check_rate_limit', 'handle_new_user')),
   'signed-in clients can call only the two intended SECURITY DEFINER functions');
+
+-- ═══ Subscriptions (006) ════════════════════════════════════════════════
+-- Fixtures: our server is the only thing that creates the user <-> Dodo
+-- customer link.
+INSERT INTO billing_customers (user_id, dodo_customer_id) VALUES
+  ('11111111-1111-1111-1111-111111111111', 'cus_A'),
+  ('22222222-2222-2222-2222-222222222222', 'cus_B');
+
+CREATE OR REPLACE FUNCTION tests.sub_event(
+  p_wid text, p_type text, p_at timestamptz, p_sub text, p_cus text,
+  p_plan text, p_status text, p_period text, p_grant int,
+  p_claimed uuid DEFAULT NULL
+) RETURNS text LANGUAGE sql AS $$
+  SELECT outcome FROM apply_subscription_event(
+    p_wid, p_type, p_at, p_sub, p_cus, p_plan, p_status, p_period,
+    p_at + interval '30 days', false, p_grant, p_claimed);
+$$;
+
+-- ── clients cannot touch any billing table or the writer function ────────
+SELECT tests.denied('authenticated', '11111111-1111-1111-1111-111111111111',
+  $$INSERT INTO subscriptions (dodo_subscription_id, user_id, dodo_customer_id, plan, status, last_event_at)
+    VALUES ('sub_forged', '11111111-1111-1111-1111-111111111111', 'cus_A', 'pro', 'active', now())$$,
+  'user cannot forge a subscription row');
+SELECT tests.denied('authenticated', '11111111-1111-1111-1111-111111111111',
+  $$UPDATE users SET subscription_plan = 'pro', subscription_status = 'active'
+    WHERE id = '11111111-1111-1111-1111-111111111111'$$,
+  'user cannot set their own subscription plan/status');
+SELECT tests.denied('authenticated', '11111111-1111-1111-1111-111111111111',
+  $$INSERT INTO billing_customers (user_id, dodo_customer_id)
+    VALUES ('11111111-1111-1111-1111-111111111111', 'cus_evil')$$,
+  'user cannot link themselves to a Dodo customer');
+SELECT tests.denied('authenticated', '11111111-1111-1111-1111-111111111111',
+  $$INSERT INTO subscription_grants (dodo_subscription_id, period_key, scans_granted)
+    VALUES ('sub_x', 'p1', 999)$$,
+  'user cannot write subscription grants');
+SELECT tests.denied('authenticated', '11111111-1111-1111-1111-111111111111',
+  $$SELECT * FROM billing_events$$,
+  'user cannot read the webhook event log');
+SELECT tests.denied('authenticated', '11111111-1111-1111-1111-111111111111',
+  $$SELECT apply_subscription_event('w','subscription.active',now(),'sub_x','cus_A','pro','active','p1',now(),false,999,NULL)$$,
+  'user cannot call apply_subscription_event');
+SELECT tests.denied('anon', NULL,
+  $$SELECT * FROM subscriptions$$,
+  'anonymous clients cannot read subscriptions');
+
+-- ── the writer: happy path, replays, ordering, takeover attempts ─────────
+DO $$
+DECLARE
+  A CONSTANT uuid := '11111111-1111-1111-1111-111111111111';
+  B CONSTANT uuid := '22222222-2222-2222-2222-222222222222';
+  t0 CONSTANT timestamptz := '2026-12-01 10:00:00+00';
+  c0 int; c1 int; r text; n int;
+BEGIN
+  SELECT scan_credits INTO c0 FROM users WHERE id = A;
+
+  r := tests.sub_event('wh_1','subscription.active', t0, 'sub_A','cus_A','base','active','2026-12-31', 30);
+  SELECT scan_credits INTO c1 FROM users WHERE id = A;
+  PERFORM tests.ok(r = 'applied' AND c1 = c0 + 30, 'first active event grants the monthly scans');
+  PERFORM tests.ok((SELECT subscription_status = 'active' AND subscription_plan = 'base' FROM users WHERE id = A),
+    'user row mirrors the active plan');
+
+  r := tests.sub_event('wh_1','subscription.active', t0, 'sub_A','cus_A','base','active','2026-12-31', 30);
+  SELECT scan_credits INTO c1 FROM users WHERE id = A;
+  PERFORM tests.ok(r = 'duplicate' AND c1 = c0 + 30, 'the same webhook id twice grants nothing more');
+
+  r := tests.sub_event('wh_2','subscription.renewed', t0 + interval '1 minute', 'sub_A','cus_A','base','active','2026-12-31', 30);
+  SELECT scan_credits INTO c1 FROM users WHERE id = A;
+  PERFORM tests.ok(r = 'applied' AND c1 = c0 + 30, 'a different event for the SAME billing period grants nothing more');
+
+  r := tests.sub_event('wh_3','subscription.renewed', t0 + interval '30 days', 'sub_A','cus_A','base','active','2027-01-30', 30);
+  SELECT scan_credits INTO c1 FROM users WHERE id = A;
+  PERFORM tests.ok(r = 'applied' AND c1 = c0 + 60, 'the next billing period grants scans again');
+
+  -- an OLD on_hold event arriving late must not overwrite newer state
+  r := tests.sub_event('wh_4','subscription.on_hold', t0 + interval '5 days', 'sub_A','cus_A','base','on_hold','2026-12-31', 0);
+  PERFORM tests.ok((SELECT subscription_status = 'active' FROM users WHERE id = A),
+    'a stale event does not overwrite newer subscription state');
+
+  -- a failed renewal removes access, and never grants
+  -- (a NEW period key on purpose: only the status check can stop this grant)
+  r := tests.sub_event('wh_5','subscription.on_hold', t0 + interval '40 days', 'sub_A','cus_A','base','on_hold','2027-03-02', 30);
+  SELECT scan_credits INTO c1 FROM users WHERE id = A;
+  PERFORM tests.ok((SELECT subscription_status = 'on_hold' AND subscription_plan IS NULL FROM users WHERE id = A)
+                   AND c1 = c0 + 60,
+    'on_hold removes access and never grants scans, even if asked to');
+
+  r := tests.sub_event('wh_6','subscription.cancelled', t0 + interval '41 days', 'sub_A','cus_A','base','cancelled','2027-01-30', 0);
+  PERFORM tests.ok((SELECT subscription_status = 'cancelled' AND subscription_plan IS NULL FROM users WHERE id = A),
+    'cancelled subscription leaves no plan');
+  PERFORM tests.ok((SELECT scan_credits >= c0 + 60 FROM users WHERE id = A),
+    'unused scans are kept after cancelling (carry over)');
+
+  -- unknown / forged identities
+  r := tests.sub_event('wh_7','subscription.active', t0, 'sub_Z','cus_UNKNOWN','pro','active','2026-12-31', 100);
+  SELECT count(*) INTO n FROM subscriptions WHERE dodo_subscription_id = 'sub_Z';
+  PERFORM tests.ok(r = 'unknown_customer' AND n = 0, 'an unknown Dodo customer changes nothing');
+
+  r := tests.sub_event('wh_8','subscription.active', t0, 'sub_B','cus_B','pro','active','2026-12-31', 100, A);
+  SELECT count(*) INTO n FROM subscriptions WHERE dodo_subscription_id = 'sub_B';
+  PERFORM tests.ok(r = 'user_mismatch' AND n = 0, 'metadata naming a different user is refused');
+
+  -- user B tries to attach to A's subscription id
+  r := tests.sub_event('wh_9','subscription.active', t0 + interval '50 days', 'sub_A','cus_B','pro','active','2027-02-28', 100);
+  PERFORM tests.ok(r = 'user_mismatch'
+                   AND (SELECT user_id = A FROM subscriptions WHERE dodo_subscription_id = 'sub_A'),
+    'a subscription can never move to another user');
+
+  -- B subscribes properly to Pro
+  r := tests.sub_event('wh_10','subscription.active', t0, 'sub_B','cus_B','pro','active','2026-12-31', 100);
+  PERFORM tests.ok(r = 'applied'
+                   AND (SELECT subscription_plan = 'pro' AND subscription_status = 'active' FROM users WHERE id = B),
+    'a Pro subscription activates for its own user');
+END $$;
+
+-- ── a signed-in user can read ONLY their own subscription ────────────────
+DO $$
+DECLARE n_own int; n_all int;
+BEGIN
+  SELECT count(*) INTO n_all FROM subscriptions;
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+  SELECT count(*) INTO n_own FROM subscriptions;
+  RESET ROLE;
+  PERFORM tests.ok(n_all >= 2 AND n_own = 1 AND n_own < n_all,
+    'a user sees only their own subscription row');
+END $$;

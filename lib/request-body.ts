@@ -56,6 +56,15 @@ export async function readLimitedJson(
   return JSON.parse(new TextDecoder().decode(body));
 }
 
+/** Raw body as text. Needed by webhooks: the signature covers the exact bytes. */
+export async function readLimitedText(
+  request: Request,
+  maxBytes: number
+): Promise<string> {
+  const body = await readLimited(request, maxBytes);
+  return new TextDecoder().decode(body);
+}
+
 export async function readLimitedFormData(
   request: Request,
   maxBytes: number

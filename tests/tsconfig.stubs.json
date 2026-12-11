@@ -4,6 +4,7 @@
     "baseUrl": "..",
     "paths": {
       "@/lib/supabase/server": ["./tests/stubs/supabase-server.ts"],
+      "@/lib/supabase/admin": ["./tests/stubs/supabase-admin.ts"],
       "@/lib/ip-rate-limit": ["./tests/stubs/ip-rate-limit.ts"],
       "@/*": ["./*"]
     }

@@ -6,7 +6,11 @@
  * test through globalThis.__TEST.
  */
 export interface TestState {
-  user: { id: string } | null;
+  user: {
+    id: string;
+    email?: string;
+    user_metadata?: Record<string, unknown>;
+  } | null;
   subscriptionStatus: string | null;
   /** When false, check_rate_limit() answers "not allowed". */
   limiterAllows: boolean;

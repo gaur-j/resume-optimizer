@@ -3,8 +3,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { analyzeATS, rewriteBullets, tailorResume } from "@/lib/ai";
 import { extractBullets } from "@/lib/utils";
-import { getSuggestionLimit, isPaidUser } from "@/lib/plan";
-import { checkRateLimits, ANALYZE_RATE_LIMITS } from "@/lib/rate-limit";
+import { getSuggestionLimit, isPaidUser, isSubscriber } from "@/lib/plan";
+import { checkRateLimits, analyzeRateLimitsFor } from "@/lib/rate-limit";
 import {
   MAX_JD_CHARS,
   MAX_JSON_BODY_BYTES,
@@ -72,11 +72,24 @@ export async function POST(request: NextRequest) {
     const resume_text = body.resume_text;
     const jd_text = body.jd_text;
 
+    // Plan first: it decides this user's rate limit and how many suggestions
+    // they see. If this lookup fails we fall back to the free tier (never
+    // more access than they are entitled to).
+    const { data: planRow } = await supabase
+      .from("users")
+      .select("total_paid_scans, subscription_status, subscription_plan")
+      .eq("id", user.id)
+      .single();
+    const subscribed = isSubscriber(planRow);
+    const subscriptionPlan = subscribed
+      ? planRow?.subscription_plan ?? null
+      : null;
+
     // --- RATE LIMITING ---
     const rateLimitFailure = await checkRateLimits(
       supabase,
       user.id,
-      ANALYZE_RATE_LIMITS
+      analyzeRateLimitsFor(subscriptionPlan)
     );
 
     if (rateLimitFailure) {
@@ -116,14 +129,12 @@ export async function POST(request: NextRequest) {
 
     const remainingCredits = creditResult.remaining_credits;
 
-    const { data: userData } = await supabase
-      .from("users")
-      .select("total_paid_scans")
-      .eq("id", user.id)
-      .single();
-
-    const totalPaid = userData?.total_paid_scans || 0;
-    const suggestionLimit = getSuggestionLimit(totalPaid);
+    const totalPaid = planRow?.total_paid_scans || 0;
+    const suggestionLimit = getSuggestionLimit(
+      totalPaid,
+      subscribed,
+      subscriptionPlan
+    );
 
     try {
       // --- PARALLELIZED: steps 1 and 2 don't depend on each other ---
