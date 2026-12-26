@@ -223,6 +223,7 @@ export class PdfLayoutEngine {
       indent?: number;
       spacingAfter?: number;
       color?: ReturnType<typeof rgb>;
+      align?: "left" | "center";
     } = {}
   ) {
     const font = options.font ?? this.regularFont;
@@ -235,6 +236,8 @@ export class PdfLayoutEngine {
 
     const lines = wrapText(text, font, size, maxWidth);
 
+    const centerAlign = options.align === "center";
+
     for (const line of lines) {
       if (!line) {
         this.cursorY -= lineHeight / 2;
@@ -243,8 +246,13 @@ export class PdfLayoutEngine {
 
       this.ensureSpace(lineHeight);
 
+      const lineWidth = font.widthOfTextAtSize(line, size);
+      const x = centerAlign
+        ? Math.max(MARGIN_X, MARGIN_X + (this.contentWidth - lineWidth) / 2)
+        : MARGIN_X + indent;
+
       this.page.drawText(line, {
-        x: MARGIN_X + indent,
+        x,
         y: this.cursorY,
         size,
         font,
@@ -328,7 +336,7 @@ export class PdfLayoutEngine {
       this.page.drawLine({
         start: { x: MARGIN_X, y: this.cursorY + 3 },
         end: { x: PAGE_WIDTH - MARGIN_X, y: this.cursorY + 3 },
-        thickness: 0.6,
+        thickness: this.style.dividerThickness ?? 0.6,
         color: this.style.accentColor
           ? rgb(...this.style.accentColor)
           : rgb(...DIVIDER_GREY),
@@ -347,7 +355,12 @@ export class PdfLayoutEngine {
         return;
 
       case "contact":
-        this.drawWrapped(text, { size: 9, lineHeight: 12, spacingAfter: 4 });
+        this.drawWrapped(text, {
+          size: 9,
+          lineHeight: 12,
+          spacingAfter: 4,
+          align: this.style.headerAlign,
+        });
         return;
 
       case "subheading":
@@ -394,11 +407,18 @@ export class PdfLayoutEngine {
       this.contentWidth
     );
 
+    const centerHeader = this.style.headerAlign === "center";
+
     for (const line of titleLines) {
       this.ensureSpace(nameLineHeight);
 
+      const lineWidth = this.boldFont.widthOfTextAtSize(line, NAME_SIZE);
+      const x = centerHeader
+        ? Math.max(MARGIN_X, MARGIN_X + (this.contentWidth - lineWidth) / 2)
+        : MARGIN_X;
+
       this.page.drawText(line, {
-        x: MARGIN_X,
+        x,
         y: this.cursorY,
         size: NAME_SIZE,
         font: this.boldFont,

@@ -34,11 +34,13 @@ const FALLBACK_TEMPLATE: Template = {
 type Props = {
   acceptedResume: TailoredResume | null;
   filename?: string;
+  onUpgradeClick?: () => void;
 };
 
 export default function ExportResumeButton({
   acceptedResume,
   filename,
+  onUpgradeClick,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
@@ -77,8 +79,14 @@ export default function ExportResumeButton({
       // Visible-but-disabled per the spec: clicking a locked template
       // doesn't select it, but it's fully clickable and explains why,
       // rather than being inert - that's the upsell surface.
-      toast.info(`${template.name} requires a subscription.`, {
-        description: "Subscribe from the dashboard to unlock all templates.",
+      toast.info(`${template.name} requires an active subscription.`, {
+        description: "Subscribe to unlock all premium resume templates.",
+        action: onUpgradeClick
+          ? {
+              label: "Upgrade",
+              onClick: onUpgradeClick,
+            }
+          : undefined,
       });
       return;
     }
@@ -219,7 +227,7 @@ export default function ExportResumeButton({
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuContent align="end" className="w-72">
             <DropdownMenuRadioGroup
               value={selectedTemplateId}
               onValueChange={handleTemplateSelect}
@@ -228,17 +236,31 @@ export default function ExportResumeButton({
                 <DropdownMenuRadioItem
                   key={template.id}
                   value={template.id}
-                  className={template.locked ? "opacity-70" : undefined}
+                  className={
+                    template.locked
+                      ? "items-start py-2 opacity-75"
+                      : "items-start py-2"
+                  }
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className="truncate font-medium">
-                      {template.name}
-                    </span>
-                    {template.locked && (
-                      <Lock
-                        className="h-3 w-3 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-medium">
+                        {template.name}
+                      </span>
+                      {template.locked && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
+                          <Lock
+                            className="h-2.5 w-2.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          Pro
+                        </span>
+                      )}
+                    </div>
+                    {template.description && (
+                      <span className="line-clamp-1 text-[11px] text-muted-foreground">
+                        {template.description}
+                      </span>
                     )}
                   </div>
                 </DropdownMenuRadioItem>

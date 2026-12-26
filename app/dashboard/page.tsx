@@ -65,6 +65,7 @@ export default function DashboardPage() {
     number | undefined
   >(undefined);
   const [suggestionLimit, setSuggestionLimit] = useState(3);
+  const [subscriptionPlan, setSubscriptionPlan] = useState<string | null>(null);
 
   const [credits, setCredits] = useState<number | null>(null);
   const [creditsLoading, setCreditsLoading] = useState(true);
@@ -179,6 +180,7 @@ export default function DashboardPage() {
         tailored_resume,
         total_suggestions_available,
         suggestion_limit,
+        subscription_plan,
       } = data.data;
 
       setAnalysis(ats_analysis);
@@ -186,6 +188,7 @@ export default function DashboardPage() {
       setTailoredResume(tailored_resume ?? null);
       setTotalSuggestionsAvailable(total_suggestions_available);
       setSuggestionLimit(suggestion_limit);
+      setSubscriptionPlan(subscription_plan ?? null);
 
       trackEvent("resume_scan_completed", {
         score: ats_analysis.overall_score,
@@ -486,6 +489,7 @@ export default function DashboardPage() {
                       acceptedResume={acceptedResume}
                       totalSuggestionsAvailable={totalSuggestionsAvailable}
                       suggestionLimit={suggestionLimit}
+                      subscriptionPlan={subscriptionPlan}
                       onUpgradeClick={() => setShowBuyModal(true)}
                       onAcceptSuggestion={handleAcceptSuggestion}
                     />

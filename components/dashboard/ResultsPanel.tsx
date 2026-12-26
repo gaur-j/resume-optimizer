@@ -130,24 +130,19 @@ export function ResultsPanel({
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* =========================================================
-SCORE OVERVIEW
-========================================================= */}{" "}
-      <section className="overflow-hidden rounded-2xl border border-border bg-card sm:rounded-3xl">
-        {" "}
+      SCORE OVERVIEW
+      ========================================================= */}
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-xs)">
         <div className="p-5 sm:p-6 lg:p-8">
-          {" "}
-          <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-center">
-            {/* Score */}{" "}
+          <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-center lg:gap-8">
+            {/* Score */}
             <div className="flex flex-col items-center text-center lg:border-r lg:border-border lg:pr-8">
-              {" "}
               <div className="relative h-36 w-36">
-                {" "}
                 <svg
                   className="h-36 w-36 -rotate-90"
                   viewBox="0 0 100 100"
                   aria-hidden="true"
                 >
-                  {" "}
                   <circle
                     cx="50"
                     cy="50"
@@ -247,7 +242,7 @@ SCORE OVERVIEW
       {/* =========================================================
       KEYWORD MATCH
       ========================================================= */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:rounded-3xl sm:p-6 lg:p-8">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow-xs) sm:p-6 lg:p-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
@@ -337,7 +332,7 @@ SCORE OVERVIEW
       ACTION ITEMS
       ========================================================= */}
       {(criticalCount > 0 || quickWinCount > 0) && (
-        <section className="rounded-2xl border border-border bg-card p-5 sm:rounded-3xl sm:p-6 lg:p-8">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow-xs) sm:p-6 lg:p-8">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
               Action plan
@@ -348,7 +343,7 @@ SCORE OVERVIEW
             </p>
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className={`mt-6 grid gap-4 ${criticalCount > 0 && quickWinCount > 0 ? "lg:grid-cols-2" : "grid-cols-1"}`}>
             {criticalCount > 0 && (
               <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 sm:p-5">
                 <div className="flex items-center gap-2">
@@ -410,7 +405,7 @@ SCORE OVERVIEW
       ========================================================= */}
       {(bulletRewrites.length > 0 ||
         (totalSuggestionsAvailable ?? 0) > bulletRewrites.length) && (
-        <section className="rounded-2xl border border-border bg-card p-5 sm:rounded-3xl sm:p-6 lg:p-8">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow-xs) sm:p-6 lg:p-8">
           <SuggestedChanges
             bulletRewrites={bulletRewrites}
             totalSuggestionsAvailable={totalSuggestionsAvailable}
@@ -425,7 +420,7 @@ SCORE OVERVIEW
       {/* =========================================================
       TAILORED RESUME
       ========================================================= */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:rounded-3xl sm:p-6 lg:p-8">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow-xs) sm:p-6 lg:p-8">
         <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -443,10 +438,11 @@ SCORE OVERVIEW
             </p>
           </div>
 
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+          <div className="flex w-full shrink-0 flex-wrap items-start gap-2 sm:w-auto sm:justify-end">
             <ExportResumeButton
               acceptedResume={activeResume}
               filename={undefined}
+              onUpgradeClick={onUpgradeClick}
             />
 
             <button

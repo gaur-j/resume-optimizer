@@ -203,6 +203,7 @@ export async function POST(request: NextRequest) {
           total_suggestions_available: allBulletRewrites.length,
           is_paid_user: isPaidUser(totalPaid),
           suggestion_limit: suggestionLimit,
+          subscription_plan: subscriptionPlan,
           tailored_resume: tailoredResume,
           remaining_credits: remainingCredits,
         },

@@ -2,8 +2,8 @@
  * A template is a set of visual parameters for PdfLayoutEngine
  * (lib/resume-templates/pdf-engine.ts) — not a separate renderer. Every
  * template shares the exact same pagination, wrapping, and sanitization
- * logic; only fonts, color, spacing, and divider usage vary. This is what
- * makes adding template #9 later a matter of adding one entry to
+ * logic; only fonts, color, spacing, alignment, and divider usage vary.
+ * This is what makes adding templates a matter of adding one entry to
  * RESUME_TEMPLATES (registry.ts), not writing a new renderer from scratch.
  */
 export interface ResumeTemplateStyle {
@@ -26,6 +26,10 @@ export interface ResumeTemplateStyle {
   spacingScale: number;
   /** Section headings rendered in ALL CAPS. */
   uppercaseHeadings: boolean;
+  /** Header name and contact alignment. Defaults to "left". */
+  headerAlign?: "left" | "center";
+  /** Section divider line thickness in pt. Defaults to 0.6. */
+  dividerThickness?: number;
 }
 
 export type ResumeTemplateWithLockState = ResumeTemplateStyle & {
