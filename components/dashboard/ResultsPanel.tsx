@@ -30,6 +30,7 @@ interface ResultsPanelProps {
   onAcceptSuggestion?: (bulletIndex: number, selected: string) => void;
   totalSuggestionsAvailable?: number;
   suggestionLimit: number;
+  subscriptionPlan?: string | null;
   onUpgradeClick?: () => void;
 }
 
@@ -76,6 +77,7 @@ export function ResultsPanel({
   onAcceptSuggestion,
   totalSuggestionsAvailable,
   suggestionLimit,
+  subscriptionPlan,
   onUpgradeClick,
 }: ResultsPanelProps) {
   const [copiedResume, setCopiedResume] = useState(false);
@@ -410,6 +412,7 @@ export function ResultsPanel({
             bulletRewrites={bulletRewrites}
             totalSuggestionsAvailable={totalSuggestionsAvailable}
             suggestionLimit={suggestionLimit}
+            subscriptionPlan={subscriptionPlan}
             onUpgradeClick={onUpgradeClick}
             onAccept={(index, selected) =>
               onAcceptSuggestion?.(index, selected)

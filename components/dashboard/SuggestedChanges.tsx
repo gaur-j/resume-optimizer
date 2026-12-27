@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Check, X, Lock, Sparkles, Undo2 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { getSuggestionAccess } from "@/lib/suggestion-access";
 import type { BulletRewrite } from "@/types/analysis";
 
 type Status = "pending" | "accepted" | "rejected";
@@ -20,6 +22,8 @@ type Props = {
   totalSuggestionsAvailable?: number;
   /** Whether this user has ever purchased credits — unlocks every suggestion. */
   suggestionLimit: number;
+  /** Active subscription plan ("base" | "pro"), or null. Set by the server. */
+  subscriptionPlan?: string | null;
   /** Opens the buy-credits modal. */
   onUpgradeClick?: () => void;
 };
@@ -30,6 +34,7 @@ export default function SuggestedChanges({
   onReject,
   totalSuggestionsAvailable,
   suggestionLimit,
+  subscriptionPlan,
   onUpgradeClick,
 }: Props) {
   const [status, setStatus] = useState<Record<number, Status>>({});
@@ -39,7 +44,12 @@ export default function SuggestedChanges({
   const total = totalSuggestionsAvailable ?? visible.length;
   const visibleCount = visible.length;
   const lockedCount = Math.max(0, total - visibleCount);
-  const isFullyUnlocked = suggestionLimit >= total || lockedCount === 0;
+  const access = getSuggestionAccess({
+    visibleCount,
+    total,
+    suggestionLimit,
+    subscriptionPlan,
+  });
 
   let acceptedCount = 0;
   let rejectedCount = 0;
@@ -110,9 +120,9 @@ export default function SuggestedChanges({
             <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
               Suggested changes
             </h2>
-            {!isFullyUnlocked && (
+            {access.badge && (
               <span className="whitespace-nowrap rounded-full border border-warning/30 bg-warning/15 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-warning">
-                {suggestionLimit <= 3 ? "Free plan" : "Basic plan"}
+                {access.badge}
               </span>
             )}
           </div>
@@ -283,8 +293,8 @@ export default function SuggestedChanges({
           );
         })}
 
-        {/* Dynamic Upgrade teaser — shown only when suggestions are actually locked */}
-        {!isFullyUnlocked && lockedCount > 0 && (
+        {/* Upgrade box: only when this plan actually hides suggestions */}
+        {access.teaserTitle && (
           <div className="mt-6 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-5 sm:p-6">
             <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
               <div className="flex items-start gap-3 sm:items-center sm:gap-4">
@@ -293,20 +303,28 @@ export default function SuggestedChanges({
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground sm:text-base">
-                    {lockedCount} more premium rewrite
-                    {lockedCount > 1 ? "s" : ""} available
+                    {access.teaserTitle}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    Upgrade your plan to unlock the remaining AI suggestions.
+                    {access.teaserBody}
                   </p>
                 </div>
               </div>
-              <Button
-                onClick={onUpgradeClick}
-                className="w-full shrink-0 bg-primary shadow-md hover:bg-primary/90 sm:w-auto"
-              >
-                Upgrade to unlock →
-              </Button>
+              {access.action === "upgrade_pro" ? (
+                <Button
+                  render={<Link href="/dashboard/settings" />}
+                  className="w-full shrink-0 bg-primary shadow-md hover:bg-primary/90 sm:w-auto"
+                >
+                  {access.buttonLabel}
+                </Button>
+              ) : (
+                <Button
+                  onClick={onUpgradeClick}
+                  className="w-full shrink-0 bg-primary shadow-md hover:bg-primary/90 sm:w-auto"
+                >
+                  {access.buttonLabel}
+                </Button>
+              )}
             </div>
           </div>
         )}

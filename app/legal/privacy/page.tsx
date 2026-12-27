@@ -4,6 +4,14 @@ export const metadata: Metadata = {
   title: "Privacy Policy | Resume AI Optimizer",
   description:
     "How Resume AI Optimizer collects, uses, and protects your data.",
+  alternates: { canonical: "/legal/privacy" },
+  openGraph: {
+    title: "Privacy Policy | Resume AI Optimizer",
+    description:
+      "How Resume AI Optimizer collects, uses, and protects your data.",
+    url: "/legal/privacy",
+    type: "website",
+  },
 };
 
 export default function PrivacyPolicyPage() {

@@ -2,7 +2,16 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Refund & Cancellation Policy | Resume AI Optimizer",
-  description: "Our policy on refunds and cancellations for scan credits.",
+  description:
+    "Our policy on refunds and cancellations for scan credits.",
+  alternates: { canonical: "/legal/refund" },
+  openGraph: {
+    title: "Refund & Cancellation Policy | Resume AI Optimizer",
+    description:
+      "Our policy on refunds and cancellations for scan credits.",
+    url: "/legal/refund",
+    type: "website",
+  },
 };
 
 export default function RefundPolicyPage() {

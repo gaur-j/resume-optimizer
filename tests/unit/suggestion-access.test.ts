@@ -74,7 +74,7 @@ describe("the component really uses it", () => {
   });
   test("the old always-on teaser and the 'Basic Plan' label are gone", () => {
     assert.ok(!src.includes("visibleCount > 0 &&"));
-    assert.ok(!src.includes("Basic Plan"));
+    assert.ok(!/basic plan/i.test(src));
     assert.ok(!src.includes("more premium rewrite"));
   });
   test("the Base upgrade goes to the plans page", () => {

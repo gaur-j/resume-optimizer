@@ -2,7 +2,16 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms of Service | Resume AI Optimizer",
-  description: "The terms governing your use of Resume AI Optimizer.",
+  description:
+    "The terms governing your use of Resume AI Optimizer.",
+  alternates: { canonical: "/legal/terms" },
+  openGraph: {
+    title: "Terms of Service | Resume AI Optimizer",
+    description:
+      "The terms governing your use of Resume AI Optimizer.",
+    url: "/legal/terms",
+    type: "website",
+  },
 };
 
 export default function TermsOfServicePage() {

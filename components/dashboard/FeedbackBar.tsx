@@ -72,14 +72,14 @@ export function FeedbackBar({ overallScore }: Props) {
   return (
     <section
       aria-label="Score feedback"
-      className="rounded-2xl border border-border bg-card p-4 shadow-(--shadow-xs) sm:px-6 sm:py-4"
+      className="rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-5"
     >
       {phase === "ask" && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm font-medium text-foreground">
             Was this score helpful?
           </p>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex gap-2">
             <Button
               type="button"
               variant="outline"

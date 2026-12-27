@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getPlanName } from "@/lib/plan";
+import { getPlanName, isSubscriber, isSubscriptionPlan } from "@/lib/plan";
 import { ProfileSection } from "@/components/dashboard/settings/ProfileSection";
 import { PasswordSection } from "@/components/dashboard/settings/PasswordSection";
 import { BillingSection } from "@/components/dashboard/settings/BillingSection";
@@ -28,7 +28,7 @@ export default async function SettingsPage() {
 
   const { data: row } = await supabase
     .from("users")
-    .select("scan_credits, total_paid_scans")
+    .select("scan_credits, total_paid_scans, subscription_status, subscription_plan")
     .eq("id", user.id)
     .single();
 
@@ -58,6 +58,11 @@ export default async function SettingsPage() {
 
       <BillingSection
         planName={getPlanName(row?.total_paid_scans)}
+        subscriptionPlan={
+          isSubscriber(row) && isSubscriptionPlan(row?.subscription_plan)
+            ? row.subscription_plan
+            : null
+        }
         scanCredits={row?.scan_credits ?? 0}
       />
     </div>
