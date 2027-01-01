@@ -31,13 +31,13 @@ function normalizeText(text: string) {
     .trim();
 }
 
-export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
+export async function extractTextFromPDF(buffer: Uint8Array): Promise<string> {
   if (!buffer.length) {
     throw new Error("Cannot parse an empty PDF.");
   }
 
   const parser = new PDFParse({
-    data: new Uint8Array(buffer),
+    data: buffer,
     CanvasFactory,
   });
 
@@ -51,7 +51,7 @@ export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
       const info = await parser.getInfo();
       if (info.total > MAX_PDF_PAGES) {
         throw new PdfLimitError(
-          `This PDF has ${info.total} pages. Resumes can be at most ${MAX_PDF_PAGES} pages.`
+          `This PDF has ${info.total} pages. Resumes can be at most ${MAX_PDF_PAGES} pages.`,
         );
       }
 
@@ -61,7 +61,7 @@ export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
 
       if (text.length > MAX_RESUME_CHARS) {
         throw new PdfLimitError(
-          "This PDF contains too much text to be a resume."
+          "This PDF contains too much text to be a resume.",
         );
       }
       return text;
@@ -71,7 +71,7 @@ export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(
         () => reject(new PdfLimitError("This PDF took too long to read.")),
-        PDF_PARSE_TIMEOUT_MS
+        PDF_PARSE_TIMEOUT_MS,
       );
     });
 

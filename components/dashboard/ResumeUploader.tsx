@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 import { toast } from "sonner";
 
 interface ResumeUploaderProps {
@@ -87,6 +88,7 @@ export function ResumeUploader({
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
 
+    onExtracted("");
     setStatus("idle");
     setFileName("");
     setFileSize(null);
@@ -96,7 +98,7 @@ export function ResumeUploader({
     if (inputRef.current) {
       inputRef.current.value = "";
     }
-  }, [disabled, isBusy]);
+  }, [disabled, isBusy, onExtracted]);
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -104,6 +106,7 @@ export function ResumeUploader({
         return;
       }
 
+      onExtracted("");
       const validationError = validateFile(file);
 
       if (validationError) {
@@ -149,13 +152,13 @@ export function ResumeUploader({
           data = await response.json();
         } catch {
           throw new Error(
-            "The server returned an invalid response. Please try again."
+            "The server returned an invalid response. Please try again.",
           );
         }
 
         if (!response.ok) {
           throw new Error(
-            data.error || "We couldn't read this PDF. Please try another file."
+            data.error || "We couldn't read this PDF. Please try another file.",
           );
         }
 
@@ -163,11 +166,14 @@ export function ResumeUploader({
 
         if (!extractedText) {
           throw new Error(
-            "We couldn't extract readable text from this PDF. Try a text-based resume or paste the resume text manually."
+            "We couldn't extract readable text from this PDF. Try a text-based resume or paste the resume text manually.",
           );
         }
 
         onExtracted(extractedText);
+        trackEvent("resume_upload_success", {
+          flow: endpoint.includes("public") ? "preview" : "dashboard",
+        });
 
         setStatus("success");
         setError("");
@@ -184,8 +190,8 @@ export function ResumeUploader({
           err instanceof TypeError
             ? "We couldn't reach the server. Check your connection and try again."
             : err instanceof Error
-            ? err.message
-            : "Something went wrong while reading your resume.";
+              ? err.message
+              : "Something went wrong while reading your resume.";
 
         setStatus("error");
         setError(message);
@@ -197,7 +203,7 @@ export function ResumeUploader({
         }
       }
     },
-    [disabled, isBusy, onExtracted, endpoint]
+    [disabled, isBusy, onExtracted, endpoint],
   );
 
   useEffect(() => {
@@ -269,6 +275,7 @@ export function ResumeUploader({
         accept={ACCEPTED_FILE_TYPE}
         onChange={handleFileInputChange}
         disabled={disabled || isBusy}
+        tabIndex={-1}
         className="sr-only"
         aria-label="Upload resume PDF"
       />

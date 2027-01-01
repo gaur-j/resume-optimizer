@@ -23,7 +23,11 @@ export function CreditsCard({ credits, loading, onBuyMore }: CreditsCardProps) {
             Remaining credits
           </p>
           <p className="text-xs text-muted-foreground">
-            {isEmpty ? "No scans remaining" : "Scans available"}
+            {credits === null
+              ? "Balance unavailable"
+              : isEmpty
+                ? "No scans remaining"
+                : "Scans available"}
           </p>
         </div>
       </div>
@@ -37,7 +41,7 @@ export function CreditsCard({ credits, loading, onBuyMore }: CreditsCardProps) {
               isEmpty ? "text-correction" : "text-foreground"
             }`}
           >
-            {credits}
+            {credits ?? "—"}
           </p>
         )}
 

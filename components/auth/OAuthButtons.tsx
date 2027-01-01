@@ -1,5 +1,6 @@
 "use client";
 
+import { historyReturn } from "./history-return";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -66,10 +67,15 @@ export function OAuthButtons({ onError }: OAuthButtonsProps) {
   async function handleOAuth(provider: Provider) {
     setLoadingProvider(provider);
 
+    const next = historyReturn();
+    const callback = new URL("/auth/callback", window.location.origin);
+    callback.searchParams.set("provider", provider);
+    if (next) callback.searchParams.set("next", next);
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?provider=${provider}`,
+        redirectTo: callback.toString(),
       },
     });
 

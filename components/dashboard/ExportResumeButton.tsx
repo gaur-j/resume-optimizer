@@ -2,6 +2,8 @@
 
 import { Check, ChevronDown, Download, Loader2, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { trackEvent } from "@/lib/analytics";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -34,15 +36,19 @@ const FALLBACK_TEMPLATE: Template = {
 type Props = {
   acceptedResume: TailoredResume | null;
   filename?: string;
-  onUpgradeClick?: () => void;
 };
 
 export default function ExportResumeButton({
   acceptedResume,
   filename,
-  onUpgradeClick,
 }: Props) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [shareable, setShareable] = useState<{
+    file: File;
+    source: TailoredResume;
+    template: string;
+  } | null>(null);
   const [downloaded, setDownloaded] = useState(false);
   const [error, setError] = useState("");
 
@@ -81,12 +87,10 @@ export default function ExportResumeButton({
       // rather than being inert - that's the upsell surface.
       toast.info(`${template.name} requires an active subscription.`, {
         description: "Subscribe to unlock all premium resume templates.",
-        action: onUpgradeClick
-          ? {
-              label: "Upgrade",
-              onClick: onUpgradeClick,
-            }
-          : undefined,
+        action: {
+          label: "View plans",
+          onClick: () => router.push("/dashboard/settings#billing"),
+        },
       });
       return;
     }
@@ -144,6 +148,17 @@ export default function ExportResumeButton({
 
       const outputFilename = match?.[1] ?? filename ?? "resume.pdf";
 
+      const file = new File([blob], outputFilename, {
+        type: "application/pdf",
+      });
+      if (navigator.canShare?.({ files: [file] })) {
+        setShareable({
+          file,
+          source: acceptedResume,
+          template: selectedTemplateId,
+        });
+      }
+
       const url = URL.createObjectURL(blob);
 
       const anchor = document.createElement("a");
@@ -156,7 +171,9 @@ export default function ExportResumeButton({
       anchor.click();
       anchor.remove();
 
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+      trackEvent("resume_pdf_download", { template: selectedTemplateId });
 
       setDownloaded(true);
 
@@ -169,7 +186,7 @@ export default function ExportResumeButton({
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to generate your PDF. Please try again."
+          : "Unable to generate your PDF. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -192,8 +209,8 @@ export default function ExportResumeButton({
             loading
               ? "Generating PDF"
               : downloaded
-              ? "PDF downloaded"
-              : `Download resume as PDF (${selectedTemplate.name} template)`
+                ? "PDF downloaded"
+                : `Download resume as PDF (${selectedTemplate.name} template)`
           }
         >
           {loading ? (
@@ -269,6 +286,25 @@ export default function ExportResumeButton({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {shareable?.source === acceptedResume &&
+        shareable.template === selectedTemplateId && (
+          <button
+            type="button"
+            className="min-h-10 rounded-lg border px-2 text-sm"
+            onClick={async () => {
+              try {
+                await navigator.share({ files: [shareable.file] });
+                trackEvent("share", { content_type: "resume_pdf" });
+              } catch (err) {
+                if ((err as Error).name !== "AbortError")
+                  setError("Share the downloaded PDF from your files.");
+              }
+            }}
+          >
+            Share full resume PDF
+          </button>
+        )}
 
       {error && (
         <p

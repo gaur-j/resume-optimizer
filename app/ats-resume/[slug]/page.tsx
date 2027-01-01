@@ -21,6 +21,8 @@ import type { Role } from "@/types/role";
 import { ThemeToggle } from "@/components/Theme/ThemeToggle";
 import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
 import { AuthCTAButton, NavAuthLink } from "@/components/auth/AuthTriggers";
+import { ATSPreview } from "@/components/marketing/ATSPreview";
+import { roleSample } from "@/components/marketing/sample-data";
 import { SiteFooter } from "@/components/SiteFooter";
 
 const rolesData = rawRoles as Role[];
@@ -80,6 +82,12 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: `${BASE_PATH}/${role.slug}` },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [`${BASE_PATH}/${role.slug}/opengraph-image`],
+    },
     openGraph: {
       title,
       description,
@@ -313,7 +321,7 @@ export default async function RoleATSCheckerPage({ params }: PageProps) {
 
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
-                href="/#upload"
+                href="#free-ats-check"
                 className="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-7 text-sm font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90"
               >
                 <FileSearch className="mr-2 h-4 w-4" />
@@ -328,6 +336,8 @@ export default async function RoleATSCheckerPage({ params }: PageProps) {
             </div>
           </header>
         </section>
+
+        <ATSPreview sample={roleSample(role)} />
 
         {/* Content Container */}
         <main className="mx-auto max-w-4xl space-y-10 px-4 py-12 sm:px-6 sm:py-16">
@@ -512,13 +522,11 @@ export default async function RoleATSCheckerPage({ params }: PageProps) {
               Ready to Test Your {role.title} Resume?
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
-              Upload your PDF resume and target job description to get a
-              comprehensive ATS score, matched/missing keywords, and instant AI
-              bullet rewrites.
+              Upload your PDF resume and target job description to get free score preview. Sign up for keyword details and bullet rewrites.
             </p>
             <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
-                href="/#upload"
+                href="#free-ats-check"
                 className="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-7 text-sm font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90"
               >
                 <FileSearch className="mr-2 h-4 w-4" />

@@ -11,7 +11,7 @@ import { getSubscriptionTier } from "@/lib/plan";
 export type UpgradeAction = "buy_credits" | "upgrade_pro" | null;
 
 export interface SuggestionAccess {
-  /** Suggestions the AI wrote that this plan does not show. */
+  /** Additional lines eligible for rewriting beyond this plan. */
   hiddenCount: number;
   /** Small label next to the heading, or null when nothing is hidden. */
   badge: string | null;
@@ -40,7 +40,7 @@ export function getSuggestionAccess(input: {
   if (hiddenCount === 0) return none;
 
   const tier = getSubscriptionTier(input.subscriptionPlan);
-  const shown = `Showing ${input.visibleCount} of ${input.total} suggestions.`;
+  const shown = `Showing ${input.visibleCount} of ${input.total} eligible lines.`;
   const title = `${hiddenCount} more rewrite${hiddenCount === 1 ? "" : "s"} available`;
 
   if (tier?.plan === "pro") {
@@ -63,8 +63,8 @@ export function getSuggestionAccess(input: {
     hiddenCount,
     badge: input.suggestionLimit <= 3 ? "Free plan" : "Credit pack",
     teaserTitle: title,
-    teaserBody: `${shown} Upgrade your plan to unlock the rest.`,
-    buttonLabel: "Upgrade to unlock →",
+    teaserBody: `${shown} Larger packs can include more rewrites on your next scan.`,
+    buttonLabel: "View scan packs →",
     action: "buy_credits",
   };
 }

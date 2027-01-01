@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
       // (app/dashboard/layout.tsx, app/auth/layout.tsx) - disallowing the
       // crawl here saves crawl budget; the metadata is what actually
       // keeps already-linked URLs out of the index.
-      disallow: ["/dashboard", "/auth", "/api"],
+      disallow: ["/dashboard", "/auth", "/api", "/invite"],
     },
     sitemap: `${APP_URL}/sitemap.xml`,
   };

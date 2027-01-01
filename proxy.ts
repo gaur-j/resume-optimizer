@@ -7,13 +7,16 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - image files
-     */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/dashboard/:path*",
+    "/auth/:path*",
+    "/api/analyze",
+    "/api/billing/:path*",
+    "/api/create-order",
+    "/api/export",
+    "/api/extract-pdf",
+    "/api/feedback",
+    "/api/templates",
+    "/api/user",
+    "/api/verify-payment",
   ],
 };

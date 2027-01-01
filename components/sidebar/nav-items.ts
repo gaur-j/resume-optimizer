@@ -1,4 +1,9 @@
-import { LayoutDashboard, Settings, type LucideIcon } from "lucide-react";
+import {
+  History,
+  LayoutDashboard,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 
 export type NavItem = {
   title: string;
@@ -12,5 +17,6 @@ export type NavItem = {
 // this is the only file you need to touch to extend the nav.
 export const navItems: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Scan history", href: "/dashboard/history", icon: History },
   { title: "Settings", href: "/dashboard/settings", icon: Settings },
 ];

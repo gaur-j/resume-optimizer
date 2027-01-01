@@ -1,5 +1,7 @@
 "use client";
 
+import { savePreview } from "@/lib/preview-draft";
+import { toast } from "sonner";
 import { useState } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 
@@ -29,12 +31,17 @@ function getScoreLabel(score: number) {
   return "High rejection risk";
 }
 
-export function ATSPreview() {
+export function ATSPreview({
+  sample,
+}: {
+  sample?: { title: string; resume: string; job: string };
+}) {
   const [resumeText, setResumeText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [result, setResult] = useState<PreviewResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [keepDraft, setKeepDraft] = useState(false);
   const [usingSample, setUsingSample] = useState(false);
 
   const canScan =
@@ -77,7 +84,7 @@ export function ATSPreview() {
       setError(
         err instanceof Error
           ? err.message
-          : "Something went wrong. Please try again."
+          : "Something went wrong. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -87,7 +94,7 @@ export function ATSPreview() {
   return (
     <section
       id="free-ats-check"
-      className="border-y border-border bg-secondary/40 py-12 sm:py-20"
+      className="scroll-mt-20 border-y border-border bg-secondary/40 py-12 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-10">
@@ -118,23 +125,25 @@ export function ATSPreview() {
                 size="sm"
                 disabled={loading}
                 onClick={() => {
-                  setResumeText(SAMPLE_RESUME);
-                  setJobDescription(SAMPLE_JD);
+                  setResumeText(sample?.resume ?? SAMPLE_RESUME);
+                  setJobDescription(sample?.job ?? SAMPLE_JD);
                   setUsingSample(true);
                   setResult(null);
                   setError("");
                   trackEvent("sample_loaded");
                 }}
               >
-                Try a sample resume + job
+                {sample
+                  ? "Try this role’s sample"
+                  : "Try a sample resume + job"}
               </Button>
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
               <div>
-                <label className="mb-3 block text-sm font-semibold text-foreground">
+                <p className="mb-3 block text-sm font-semibold text-foreground">
                   Your resume
-                </label>
+                </p>
 
                 <ResumeUploader
                   endpoint="/api/public-extract-pdf"
@@ -148,8 +157,9 @@ export function ATSPreview() {
 
                 {usingSample && (
                   <p className="mt-3 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                    Sample loaded: a fictional frontend developer, Alex Morgan.
-                    Upload your own PDF to replace it, or{" "}
+                    Fictional sample loaded for Alex Morgan,{" "}
+                    {sample?.title ?? "Frontend Developer"}. Upload your own PDF
+                    to replace it, or{" "}
                     <button
                       type="button"
                       className="font-medium text-primary underline-offset-4 hover:underline"
@@ -177,6 +187,7 @@ export function ATSPreview() {
 
                 <Textarea
                   id="preview-job-description"
+                  aria-describedby="preview-length"
                   value={jobDescription}
                   onChange={(event) => {
                     setJobDescription(event.target.value);
@@ -190,9 +201,15 @@ export function ATSPreview() {
                   className="min-h-[250px] resize-y rounded-2xl"
                 />
 
-                <p className="mt-2 text-xs text-muted-foreground">
-                  The more complete the job description, the more useful your
-                  score will be.
+                <p
+                  id="preview-length"
+                  className="mt-2 text-xs text-muted-foreground"
+                >
+                  {jobDescription.trim().length < 50
+                    ? "Add at least 50 characters (" +
+                      jobDescription.trim().length +
+                      " entered)."
+                    : "Include responsibilities and requirements for a better match."}
                 </p>
               </div>
             </div>
@@ -299,15 +316,40 @@ export function ATSPreview() {
                 bullet rewrites, tailored resume, and downloadable PDF.
               </p>
 
+              {!usingSample && (
+                <label className="mt-4 flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1 accent-primary"
+                    checked={keepDraft}
+                    onChange={(event) => {
+                      setKeepDraft(event.target.checked);
+                      if (!event.target.checked) savePreview(null);
+                    }}
+                  />
+                  Keep my resume text and job description in this tab for 15
+                  minutes so I can use them after signup.
+                </label>
+              )}
+
               <div className="mt-4">
                 <AuthCTAButton
                   mode="signup"
                   className="w-full sm:w-auto"
-                  onClick={() =>
+                  onClick={() => {
+                    const draft =
+                      keepDraft && !usingSample
+                        ? { resumeText, jobDescription }
+                        : null;
+                    if (!savePreview(draft) && draft) {
+                      toast.error(
+                        "This tab cannot save your preview. Please upload again after signup.",
+                      );
+                    }
                     trackEvent("preview_to_signup_click", {
                       score: result.overall_score,
-                    })
-                  }
+                    });
+                  }}
                 >
                   Unlock my full analysis →
                 </AuthCTAButton>

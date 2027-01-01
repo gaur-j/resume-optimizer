@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import LoginPage from "@/app/auth/login/page";
-import SignupPage from "@/app/auth/signup/page";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import dynamic from "next/dynamic";
+
+const LoginForm = dynamic(() => import("./LoginForm"));
+const SignupForm = dynamic(() => import("./SignupForm"));
 
 type AuthModalMode = "login" | "signup" | null;
 
@@ -43,9 +45,14 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
           if (!open) setMode(null);
         }}
       >
-        <DialogContent className="max-w-md">
-          {mode === "login" && <LoginPage />}
-          {mode === "signup" && <SignupPage />}
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogTitle className="sr-only">
+            {mode === "login" ? "Sign in" : "Create an account"}
+          </DialogTitle>
+          {mode === "login" && <LoginForm onSwitch={() => setMode("signup")} />}
+          {mode === "signup" && (
+            <SignupForm onSwitch={() => setMode("login")} />
+          )}
         </DialogContent>
       </Dialog>
     </AuthModalContext.Provider>

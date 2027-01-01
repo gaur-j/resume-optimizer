@@ -58,7 +58,9 @@ SELECT id, email, scan_credits, total_paid_scans, total_spent_inr
 FROM public.users u
 WHERE u.total_spent_inr <> COALESCE((SELECT SUM(amount_inr) FROM public.payments p WHERE p.user_id = u.id AND p.status = 'success'), 0)
    OR u.total_paid_scans <> COALESCE((SELECT SUM(scan_credits_granted) FROM public.payments p WHERE p.user_id = u.id AND p.status = 'success'), 0)
-   OR u.scan_credits > 3 + u.total_paid_scans;
+   OR u.scan_credits > 3 + u.total_paid_scans +
+     (SELECT count(*) FROM public.referrals r WHERE r.status = 'rewarded'
+       AND u.id IN (r.referrer_id,r.referred_id));
 
 -- If you added a subscription_status column by hand, who has it set?
 -- (Before migration 001 any user could have set this to 'active' themselves.)

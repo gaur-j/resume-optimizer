@@ -15,11 +15,16 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error && data.user) {
-      const createdAt = new Date(data.user.created_at).getTime();
-      const lastSignInAt = new Date(
-        data.user.last_sign_in_at ?? data.user.created_at
-      ).getTime();
-      const isNewUser = lastSignInAt - createdAt < 10_000;
+      // Email confirmation may happen long after the signup form was submitted.
+      const signup =
+        provider === "email"
+          ? data.user.email_confirmed_at
+          : data.user.created_at;
+      const lastSignIn = data.user.last_sign_in_at;
+      const isNewUser =
+        signup &&
+        lastSignIn &&
+        Math.abs(Date.parse(lastSignIn) - Date.parse(signup)) < 10_000;
 
       const redirectUrl = new URL(next, origin);
       if (isNewUser) {
@@ -34,6 +39,6 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.redirect(
-    `${origin}/auth/login?error=Authentication failed. Please try again.`
+    `${origin}/auth/login?error=Authentication failed. Please try again.`,
   );
 }

@@ -40,3 +40,34 @@ Requirements
 - Experience with Next.js, state management and CI/CD pipelines
 - Familiarity with automated testing and accessibility
 - Strong communication skills and a track record of measurable impact`;
+
+export function roleSample(role: import("@/types/role").Role) {
+  return {
+    title: role.title,
+    resume: [
+      "Alex Morgan",
+      role.title + " | alex.morgan@example.com",
+      "EXPERIENCE",
+      role.title + " at Example Company",
+      ...(role.sampleBullets ?? []).slice(0, 3).map((text) => "- " + text),
+      "SKILLS",
+      role.topSkills.slice(0, 3).join(", "),
+    ].join("\n"),
+    job: [
+      role.title,
+      "We are hiring a " +
+        role.title +
+        " with experience in " +
+        role.topSkills.join(", ") +
+        ".",
+      role.tools?.length
+        ? "Tools used by our team include " + role.tools.join(", ") + "."
+        : "",
+      role.softSkills?.length
+        ? "We value " + role.softSkills.join(", ") + "."
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}

@@ -1,24 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import type { Dispatch } from "react";
+import type { Review, ReviewAction } from "@/lib/resume-edits";
 import { Check, X, Lock, Sparkles, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics";
 import { getSuggestionAccess } from "@/lib/suggestion-access";
-import type { BulletRewrite } from "@/types/analysis";
-
-type Status = "pending" | "accepted" | "rejected";
+import type { BulletRewrite, TailoredResumeLine } from "@/types/analysis";
 
 type Props = {
   bulletRewrites: BulletRewrite[];
-  onAccept: (index: number, selected: string) => void;
-  onReject?: (index: number) => void;
-  /**
-   * Total suggestions the AI actually generated for this resume, which may
-   * be more than bulletRewrites.length if the server already truncated the
-   * array for a free-tier user. Falls back to bulletRewrites.length so this
-   * component still works if a caller doesn't pass it.
-   */
+  review: Review[];
+  dispatch: Dispatch<ReviewAction>;
+  lines: TailoredResumeLine[];
   totalSuggestionsAvailable?: number;
   /** Whether this user has ever purchased credits — unlocks every suggestion. */
   suggestionLimit: number;
@@ -30,16 +25,14 @@ type Props = {
 
 export default function SuggestedChanges({
   bulletRewrites,
-  onAccept,
-  onReject,
+  review,
+  dispatch,
+  lines,
   totalSuggestionsAvailable,
   suggestionLimit,
   subscriptionPlan,
   onUpgradeClick,
 }: Props) {
-  const [status, setStatus] = useState<Record<number, Status>>({});
-  const [selectedText, setSelectedText] = useState<Record<number, string>>({});
-
   const visible = bulletRewrites; // server already truncated this if free-tier
   const total = totalSuggestionsAvailable ?? visible.length;
   const visibleCount = visible.length;
@@ -51,55 +44,16 @@ export default function SuggestedChanges({
     subscriptionPlan,
   });
 
-  let acceptedCount = 0;
-  let rejectedCount = 0;
-
-  visible.forEach((_, index) => {
-    if (status[index] === "accepted") {
-      acceptedCount++;
-    } else if (status[index] === "rejected") {
-      rejectedCount++;
-    }
-  });
-
-  const pendingCount = visible.length - acceptedCount - rejectedCount;
-
-  function handleAccept(i: number, option: string) {
-    setStatus((s) => ({ ...s, [i]: "accepted" }));
-    setSelectedText((s) => ({ ...s, [i]: option }));
-    onAccept(i, option);
-  }
-
-  function handleReject(i: number) {
-    setStatus((s) => ({ ...s, [i]: "rejected" }));
-    onReject?.(i);
-  }
-
-  function handleUndo(i: number) {
-    setStatus((s) => {
-      const next = { ...s };
-      delete next[i];
-      return next;
-    });
-  }
-
-  function handleAcceptAllVisible() {
-    // Deliberately loops over `visible` only — never the locked/hidden
-    // suggestions a free user hasn't unlocked. This is what stops "Accept
-    // All" from silently applying suggestions the user never actually saw.
-    visible.forEach((b, i) => {
-      if (status[i]) return; // don't re-trigger already-decided ones
-      const first = b.rewritten_options[0];
-      if (first) handleAccept(i, first);
-    });
-  }
-
-  function handleRejectAllVisible() {
-    visible.forEach((_, i) => {
-      if (status[i]) return;
-      handleReject(i);
-    });
-  }
+  const acceptedCount = review.filter(
+    (item) => item.status === "accepted",
+  ).length;
+  const rejectedCount = review.filter(
+    (item) => item.status === "rejected",
+  ).length;
+  const pendingCount = visibleCount - acceptedCount - rejectedCount;
+  const matched = review.filter(
+    (item) => item.status === "pending" && item.target,
+  ).length;
 
   if (visibleCount === 0 && lockedCount === 0) return null;
 
@@ -137,17 +91,23 @@ export default function SuggestedChanges({
             <Button
               size="sm"
               variant="outline"
-              onClick={handleAcceptAllVisible}
+              onClick={() => {
+                dispatch({ type: "acceptAll", suggestions: visible });
+                trackEvent("rewrite_accepted", {
+                  method: "bulk",
+                  count: matched,
+                });
+              }}
               className="flex-1 sm:flex-none"
-              disabled={pendingCount === 0}
+              disabled={!matched}
             >
-              Accept all
+              {matched < pendingCount ? "Accept matched" : "Accept all"}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               className="flex-1 text-destructive hover:bg-destructive/10 hover:text-destructive sm:flex-none"
-              onClick={handleRejectAllVisible}
+              onClick={() => dispatch({ type: "rejectAll" })}
               disabled={pendingCount === 0}
             >
               Reject all
@@ -192,7 +152,7 @@ export default function SuggestedChanges({
 
       <div className="space-y-4 sm:space-y-5">
         {visible.map((b, i) => {
-          const s = status[i] ?? "pending";
+          const { status: s, target, selected } = review[i];
 
           if (s === "accepted") {
             return (
@@ -206,11 +166,18 @@ export default function SuggestedChanges({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm leading-relaxed text-foreground">
-                      {selectedText[i] ?? b.rewritten_options[0]}
+                      {selected}
                     </p>
                     <p className="mt-2 text-xs font-medium text-approved">
                       Applied to your tailored resume
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: "undo", index: i })}
+                      className="mt-2 inline-flex min-h-9 items-center gap-2 text-sm underline"
+                    >
+                      <Undo2 className="h-4 w-4" aria-hidden="true" /> Undo
+                    </button>
                   </div>
                 </div>
               </div>
@@ -229,7 +196,7 @@ export default function SuggestedChanges({
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleUndo(i)}
+                    onClick={() => dispatch({ type: "undo", index: i })}
                     className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:justify-start sm:border-transparent sm:bg-transparent"
                   >
                     <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -253,6 +220,38 @@ export default function SuggestedChanges({
                 {b.original}
               </p>
 
+              {(!target || target.text !== b.original) && (
+                <label className="mb-4 block text-sm font-medium">
+                  Choose the line to replace in your tailored resume
+                  <select
+                    className="mt-2 block w-full min-w-0 rounded-lg border bg-background p-2 text-sm"
+                    value={target ? lines.indexOf(target) : ""}
+                    onChange={(event) =>
+                      dispatch({
+                        type: "target",
+                        index: i,
+                        line: event.target.value
+                          ? lines[Number(event.target.value)]
+                          : undefined,
+                      })
+                    }
+                  >
+                    <option value="">Select a line</option>
+                    {lines.map((line, index) => (
+                      <option
+                        key={index}
+                        value={index}
+                        disabled={review.some(
+                          (r, j) => i !== j && r.target === line,
+                        )}
+                      >
+                        {index + 1}. {line.text}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
               <div className="space-y-3">
                 {b.rewritten_options.map((opt, j) => (
                   <div
@@ -272,7 +271,14 @@ export default function SuggestedChanges({
                       size="sm"
                       variant="outline"
                       className="w-full shrink-0 border-primary/30 text-primary shadow-sm hover:bg-primary hover:text-primary-foreground sm:w-auto"
-                      onClick={() => handleAccept(i, opt)}
+                      disabled={!target}
+                      onClick={() => {
+                        dispatch({ type: "accept", index: i, text: opt });
+                        trackEvent("rewrite_accepted", {
+                          method: "single",
+                          count: 1,
+                        });
+                      }}
                     >
                       <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
                       Use this
@@ -283,7 +289,7 @@ export default function SuggestedChanges({
 
               <button
                 type="button"
-                onClick={() => handleReject(i)}
+                onClick={() => dispatch({ type: "reject", index: i })}
                 className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-md bg-secondary/50 px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:justify-start sm:bg-transparent"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -319,6 +325,11 @@ export default function SuggestedChanges({
                 </Button>
               ) : (
                 <Button
+                  render={
+                    onUpgradeClick ? undefined : (
+                      <Link href="/dashboard/settings#billing" />
+                    )
+                  }
                   onClick={onUpgradeClick}
                   className="w-full shrink-0 bg-primary shadow-md hover:bg-primary/90 sm:w-auto"
                 >

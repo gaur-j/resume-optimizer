@@ -194,7 +194,13 @@ export interface AnalyzeApiResponse extends ApiResponse {
     ats_analysis: ATSAnalysis;
     bullet_rewrites: BulletRewrite[];
     tailored_resume: TailoredResume;
-    remaining_credits: number;
+    total_suggestions_available: number;
+    suggestion_limit: number;
+    subscription_plan: string | null;
+    is_paid_user: boolean;
+    remaining_credits: number | null;
+    repeat_scan?: boolean;
+    referral_rewarded?: boolean;
   };
 }
 

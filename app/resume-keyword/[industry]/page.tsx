@@ -348,7 +348,7 @@ export default async function IndustryKeywordsPage({ params }: PageProps) {
               </p>
               <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link
-                  href="/#upload"
+                  href="/#free-ats-check"
                   className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-background px-7 text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-background/90 sm:w-auto"
                 >
                   Scan My Resume Free

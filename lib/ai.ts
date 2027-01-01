@@ -1,3 +1,4 @@
+import { renderFullText } from "@/lib/resume-edits";
 import Groq from "groq-sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import {
@@ -8,6 +9,8 @@ import {
 } from "@/lib/ai-validate";
 
 import type {
+  ATSAnalysis as ATSAnalysisResult,
+  BulletRewrite as BulletRewriteResult,
   TailoredResume,
   TailoredResumeChangesSummary,
   TailoredResumeContext,
@@ -31,28 +34,10 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 const GROQ_MODEL = process.env.GROQ_MODEL!; // best free Groq model for structured tasks
 const GEMINI_MODEL = process.env.GEMINI_MODEL!; // most generous free Gemini tier as of 2026
 
-export interface ATSAnalysisResult {
-  overall_score: number;
-  sections: {
-    keywords: number;
-    experience: number;
-    formatting: number;
-    skills: number;
-  };
-  matched_keywords: string[];
-  missing_keywords: string[];
-  critical_issues: string[];
-  quick_wins: string[];
-}
-
-export interface BulletRewriteResult {
-  original: string;
-  rewritten_options: string[];
-}
-
-export interface SummaryResult {
-  summary: string;
-}
+export type {
+  ATSAnalysis as ATSAnalysisResult,
+  BulletRewrite as BulletRewriteResult,
+} from "@/types/analysis";
 
 /**
  * Whether a Groq failure is worth a second attempt on Gemini.
@@ -94,25 +79,37 @@ function shouldFallBackToGemini(err: unknown): boolean {
 async function callAI(
   systemPrompt: string,
   userPrompt: string,
-  maxTokens = 2048
+  signal: AbortSignal,
+  maxTokens = 2048,
 ): Promise<string> {
+  signal.throwIfAborted();
   // --- Try Groq first ---
   try {
-    const completion = await groq.chat.completions.create({
-      model: GROQ_MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.3,
-      max_tokens: maxTokens,
-      response_format: { type: "json_object" }, // forces valid JSON (Groq supports this on Llama 3.3)
-    }, { timeout: 30_000 });
+    const completion = await groq.chat.completions.create(
+      {
+        model: GROQ_MODEL,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.3,
+        max_tokens: maxTokens,
+        response_format: { type: "json_object" }, // forces valid JSON (Groq supports this on Llama 3.3)
+      },
+      { timeout: 30_000, maxRetries: 0, signal },
+    );
+
+    console.info("ai.usage", {
+      provider: "groq",
+      input: completion.usage?.prompt_tokens,
+      output: completion.usage?.completion_tokens,
+    });
 
     const text = completion.choices[0]?.message?.content;
     if (text) return text;
     throw new Error("Empty Groq response");
   } catch (err: unknown) {
+    signal.throwIfAborted();
     const isRateLimit =
       err instanceof Error &&
       (err.message.includes("429") ||
@@ -129,26 +126,34 @@ async function callAI(
 
     // --- Fallback to Gemini ---
     try {
-      const model = genAI.getGenerativeModel({
-        model: GEMINI_MODEL,
-        systemInstruction: systemPrompt,
-        generationConfig: {
-          temperature: 0.3,
-          // Same output ceiling as the Groq call; without it Gemini would
-          // generate until the model's own (much larger) default limit.
-          maxOutputTokens: maxTokens,
-          responseMimeType: "application/json",
+      const model = genAI.getGenerativeModel(
+        {
+          model: GEMINI_MODEL,
+          systemInstruction: systemPrompt,
+          generationConfig: {
+            temperature: 0.3,
+            // Same output ceiling as the Groq call; without it Gemini would
+            // generate until the model's own (much larger) default limit.
+            maxOutputTokens: maxTokens,
+            responseMimeType: "application/json",
+          },
         },
-      }, { timeout: 30_000 });
+        { timeout: 30_000 },
+      );
 
-      const result = await model.generateContent(userPrompt);
+      const result = await model.generateContent(userPrompt, { signal });
+      console.info("ai.usage", {
+        provider: "gemini",
+        input: result.response.usageMetadata?.promptTokenCount,
+        output: result.response.usageMetadata?.candidatesTokenCount,
+      });
       const text = result.response.text();
       if (text) return text;
       throw new Error("Empty Gemini response");
     } catch (fallbackErr) {
       console.error("Gemini fallback also failed:", fallbackErr);
       throw new Error(
-        "Both AI providers are unavailable right now. Please try again in a minute."
+        "Both AI providers are unavailable right now. Please try again in a minute.",
       );
     }
   }
@@ -167,7 +172,8 @@ function cleanJSON(text: string): string {
  */
 export async function analyzeATS(
   resumeText: string,
-  jobDescription: string
+  jobDescription: string,
+  signal = AbortSignal.timeout(60_000),
 ): Promise<ATSAnalysisResult> {
   const systemPrompt = `You are an ATS (Applicant Tracking System) expert and resume analyst. Analyze the provided resume against the job description.
 
@@ -189,9 +195,9 @@ ${UNTRUSTED_INPUT_NOTICE}`;
 
   const userPrompt = `RESUME:\n${fenceUntrusted(
     "resume",
-    resumeText
+    resumeText,
   )}\n\nJOB DESCRIPTION:\n${fenceUntrusted("job_description", jobDescription)}`;
-  const responseText = await callAI(systemPrompt, userPrompt);
+  const responseText = await callAI(systemPrompt, userPrompt, signal);
 
   try {
     // Parse, then reduce to exactly the shape we expect (scores clamped to
@@ -201,7 +207,7 @@ ${UNTRUSTED_INPUT_NOTICE}`;
     // Never log the model output: it can echo the resume (personal data).
     console.error(
       `Failed to parse ATS response (${responseText.length} chars):`,
-      error instanceof Error ? error.message : "unknown error"
+      error instanceof Error ? error.message : "unknown error",
     );
     throw new Error("Failed to parse ATS analysis response");
   }
@@ -212,14 +218,15 @@ ${UNTRUSTED_INPUT_NOTICE}`;
  */
 export async function rewriteBullets(
   bullets: string[],
-  jobDescription: string
+  jobDescription: string,
+  signal: AbortSignal,
 ): Promise<BulletRewriteResult[]> {
   const bulletsText = bullets.map((b, i) => `${i + 1}. ${b}`).join("\n");
 
   // Fixed prompt: Groq's json_object requires an object, so we wrap the array in a "rewrites" key
   const systemPrompt = `You are a professional resume writer. Rewrite the following resume bullet points to be more impactful and aligned with the target role.
 
-For each bullet: start with a strong action verb, include a metric or quantifiable impact, and show relevance to the target role.
+Copy each original verbatim without its list number. Start each rewrite with a strong action verb and show relevance to the target role. Use metrics only when provided in the original bullet.
 
 Respond with ONLY valid JSON, no markdown:
 {
@@ -234,12 +241,12 @@ ${UNTRUSTED_INPUT_NOTICE}`;
 
   const userPrompt = `CURRENT BULLETS:\n${fenceUntrusted(
     "bullets",
-    bulletsText
+    bulletsText,
   )}\n\nTARGET ROLE DESCRIPTION:\n${fenceUntrusted(
     "job_description",
-    jobDescription.slice(0, 500)
+    jobDescription.slice(0, 500),
   )}`;
-  const responseText = await callAI(systemPrompt, userPrompt);
+  const responseText = await callAI(systemPrompt, userPrompt, signal);
 
   try {
     const parsed = JSON.parse(cleanJSON(responseText));
@@ -247,49 +254,9 @@ ${UNTRUSTED_INPUT_NOTICE}`;
   } catch (error) {
     console.error(
       `Failed to parse bullets response (${responseText.length} chars):`,
-      error instanceof Error ? error.message : "unknown error"
+      error instanceof Error ? error.message : "unknown error",
     );
     throw new Error("Failed to parse bullet rewrite response");
-  }
-}
-
-/**
- * Generate a professional summary optimized for ATS
- */
-export async function generateSummary(
-  resumeText: string,
-  jobDescription: string
-): Promise<SummaryResult> {
-  const systemPrompt = `You are a professional resume writer. Generate a 3-4 line professional summary (50-80 words) that matches the target role, uses keywords from the job description, and is optimized for ATS scanning.
-
-Respond with ONLY valid JSON:
-{
-  "summary": "Results-driven full-stack developer with 5+ years building scalable web applications using React and Node.js..."
-}
-
-${UNTRUSTED_INPUT_NOTICE}`;
-
-  const userPrompt = `RESUME:\n${fenceUntrusted(
-    "resume",
-    resumeText
-  )}\n\nTARGET ROLE:\n${fenceUntrusted(
-    "job_description",
-    jobDescription.slice(0, 400)
-  )}`;
-
-  const responseText = await callAI(systemPrompt, userPrompt);
-  try {
-    const parsed = JSON.parse(cleanJSON(responseText));
-    if (typeof parsed?.summary !== "string" || !parsed.summary.trim()) {
-      throw new Error("Invalid summary response");
-    }
-    // Model output is untrusted: keep only the one field, bounded in length.
-    return { summary: parsed.summary.trim().slice(0, 1000) } as SummaryResult;
-  } catch {
-    console.error(
-      `Failed to parse summary response (${responseText.length} chars)`
-    );
-    throw new Error("Failed to parse summary response");
   }
 }
 
@@ -301,24 +268,6 @@ const VALID_LINE_TYPES = new Set<TailoredResumeLineType>([
   "text",
   "spacer",
 ]);
-
-function renderLineForExport(line: TailoredResumeLine): string {
-  if (line.type === "spacer") return "";
-  if (line.type === "bullet") {
-    const indent = "  ".repeat(line.indent ?? 0);
-    return `${indent}• ${line.text}`;
-  }
-  return line.text;
-}
-
-function renderFullText(sections: TailoredResumeSection[]): string {
-  return sections
-    .map((section) => {
-      const body = section.lines.map(renderLineForExport).join("\n");
-      return `${section.heading}\n${body}`.trimEnd();
-    })
-    .join("\n\n");
-}
 
 function defaultChangesSummary(): TailoredResumeChangesSummary {
   return {
@@ -355,7 +304,7 @@ function similarity(a: string, b: string): number {
  */
 function applyBulletRewriteSafeguard(
   sections: TailoredResumeSection[],
-  bulletRewrites: BulletRewriteResult[]
+  bulletRewrites: BulletRewriteResult[],
 ): number {
   if (!Array.isArray(bulletRewrites) || bulletRewrites.length === 0) return 0;
 
@@ -404,7 +353,7 @@ function normalizeTailoredResume(
   context: Pick<
     TailoredResumeContext,
     "matchedKeywords" | "missingKeywords" | "bulletRewrites"
-  >
+  >,
 ): TailoredResume {
   const sections = (raw.sections ?? [])
     .filter((section) => section.heading?.trim())
@@ -446,7 +395,7 @@ function normalizeTailoredResume(
 
   const forcedBulletSubstitutions = applyBulletRewriteSafeguard(
     sections,
-    context.bulletRewrites ?? []
+    context.bulletRewrites ?? [],
   );
 
   const keywords_added = Array.isArray(raw.keywords_added)
@@ -476,7 +425,7 @@ function normalizeTailoredResume(
   // Report whichever is higher
   changes_summary.bullets_rewritten = Math.max(
     changes_summary.bullets_rewritten,
-    forcedBulletSubstitutions
+    forcedBulletSubstitutions,
   );
 
   const full_text = renderFullText(sections);
@@ -541,7 +490,7 @@ function extractHeaderInfo(resumeText: string): {
  */
 function applyDeterministicHeader(
   result: TailoredResume,
-  resumeText: string
+  resumeText: string,
 ): void {
   const { name, contactLines } = extractHeaderInfo(resumeText);
 
@@ -557,8 +506,8 @@ function applyDeterministicHeader(
   const nonHeaderSections = result.sections.filter(
     (section) =>
       !section.lines.some(
-        (line) => line.text.trim().toLowerCase() === name.trim().toLowerCase()
-      )
+        (line) => line.text.trim().toLowerCase() === name.trim().toLowerCase(),
+      ),
   );
 
   result.sections = [
@@ -582,7 +531,7 @@ function applyDeterministicHeader(
  */
 function madeSubstantiveChanges(
   originalResumeText: string,
-  tailoredFullText: string
+  tailoredFullText: string,
 ): boolean {
   return similarity(originalResumeText, tailoredFullText) < 0.95;
 }
@@ -655,7 +604,8 @@ Do not include "full_text" - it is generated server-side from sections.`;
 export async function tailorResume(
   resumeText: string,
   jobDescription: string,
-  context: TailoredResumeContext
+  context: TailoredResumeContext,
+  signal: AbortSignal,
 ): Promise<TailoredResume> {
   const bulletContext =
     context.bulletRewrites.length > 0
@@ -665,7 +615,7 @@ export async function tailorResume(
             preferred_rewrite: b.rewritten_options[0] ?? b.original,
           })),
           null,
-          2
+          2,
         )
       : "None";
 
@@ -681,54 +631,48 @@ export async function tailorResume(
 
   const userPrompt = `ORIGINAL RESUME:\n${fenceUntrusted(
     "resume",
-    resumeText
+    resumeText,
   )}\n
 TARGET JOB DESCRIPTION:\n${fenceUntrusted("job_description", jobDescription)}\n
 ALREADY MATCHED KEYWORDS (preserve in output):\n${matchedKeywordsContext}\n
 MISSING KEYWORDS TO ADD NATURALLY (only where truthful):\n${missingKeywordsContext}\n
 BULLET REWRITES TO APPLY (use preferred_rewrite for matching bullets):\n${bulletContext}`;
 
-  async function attempt(forceStronger: boolean): Promise<TailoredResume> {
+  async function attempt(
+    forceStronger: boolean,
+  ): Promise<TailoredResume | null> {
     const systemPrompt = `${buildTailorSystemPrompt(
-      forceStronger
+      forceStronger,
     )}\n\n${UNTRUSTED_INPUT_NOTICE}`;
-    const responseText = await callAI(systemPrompt, userPrompt, 4096);
+    const responseText = await callAI(systemPrompt, userPrompt, signal, 4096);
 
-    const parsed = JSON.parse(
-      cleanJSON(responseText)
-    ) as Partial<TailoredResume>;
-    return normalizeTailoredResume(parsed, context);
+    try {
+      const parsed = JSON.parse(
+        cleanJSON(responseText),
+      ) as Partial<TailoredResume>;
+      return normalizeTailoredResume(parsed, context);
+    } catch {
+      return null;
+    }
   }
 
-  let result: TailoredResume;
-
-  try {
-    result = await attempt(false);
-  } catch (error) {
-    console.warn("First attempt failed to parse, triggering retry...", error);
-    // Updated: Instantly try again if parsing completely fails the first time
+  // One shared retry for malformed or unchanged output. Provider failures
+  // already went through the fallback policy in callAI.
+  let result = await attempt(false);
+  if (!result) {
     result = await attempt(true);
-  }
 
-  if (result) {
-    const madeNoRealChanges =
-      (result.changes_summary.bullets_rewritten === 0 &&
-        result.keywords_added.length === 0 &&
-        context.missingKeywords.length > 0) ||
-      !madeSubstantiveChanges(resumeText, result.full_text);
-
-    if (madeNoRealChanges) {
-      try {
-        console.warn(
-          "Tailored resume looked unchanged from the original - retrying with a stronger prompt"
-        );
-        result = await attempt(true);
-      } catch (error) {
-        console.error(
-          "Retry attempt also failed, keeping first result:",
-          error
-        );
-      }
+    if (!result) throw new Error("Invalid tailored resume response");
+  } else if (
+    (result.changes_summary.bullets_rewritten === 0 &&
+      result.keywords_added.length === 0 &&
+      context.missingKeywords.length > 0) ||
+    !madeSubstantiveChanges(resumeText, result.full_text)
+  ) {
+    try {
+      result = (await attempt(true)) ?? result;
+    } catch {
+      console.warn("Tailoring retry failed, keeping the first valid result.");
     }
   }
 

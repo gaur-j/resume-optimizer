@@ -70,9 +70,7 @@ CREATE TABLE IF NOT EXISTS payments (
 -- For databases created before this column existed (idempotent).
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS attribution JSONB;
 
--- ── referrals (not used by the app yet) ───────────────────
--- Kept ready for the referral growth feature from the roadmap.
--- Safe to leave in place even if unused today.
+-- Apply migrations 007 and 008 for scan history, saved versions and referral rewards.
 CREATE TABLE IF NOT EXISTS referrals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   referrer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { getDashboardSession } from "./session";
 import Link from "next/link";
 
 // Authenticated, user-specific app area - no search-ranking value, and
@@ -13,6 +12,7 @@ export const metadata: Metadata = {
   },
 };
 
+import { InstallApp } from "@/components/dashboard/InstallApp";
 import { ThemeToggle } from "@/components/Theme/ThemeToggle";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { MobileSidebar } from "@/components/sidebar/mobile-sidebar";
@@ -24,15 +24,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createServerSupabaseClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/auth/login");
-  }
+  const { user } = await getDashboardSession();
 
   const accountUser = {
     // user_metadata is user-writable, so it is sanitized before rendering.
@@ -66,23 +58,16 @@ export default async function DashboardLayout({
                 <Link
                   href="/dashboard"
                   aria-label="Get Resume AI Dashboard"
-                  className="text-xl font-bold text-foreground"
+                   className="text-base font-bold text-foreground sm:text-xl"
                 >
                   Get Resume<span className="text-primary">AI</span>
                 </Link>
 
-                {/* Desktop logo fallback */}
-                <Link
-                  href="/dashboard"
-                  aria-label="Get Resume AI Dashboard"
-                  className="hidden text-xl font-bold text-foreground md:max-lg:block"
-                >
-                  Get Resume<span className="text-primary">AI</span>
-                </Link>
               </div>
 
               {/* Right side */}
               <div className="flex items-center gap-2 sm:gap-4">
+                <InstallApp />
                 <ThemeToggle />
               </div>
             </div>

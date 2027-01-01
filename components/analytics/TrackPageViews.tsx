@@ -40,6 +40,10 @@ const SENSITIVE_PARAMS = [
   "token_hash",
   "access_token",
   "refresh_token",
+  "next",
+  "fromScan",
+  "job",
+  "invite",
 ];
 
 /** Redacts any sensitive param values in-place and returns the same URL. */
@@ -62,8 +66,11 @@ function TrackPageViewsInner() {
     }
 
     const url = redactSensitiveParams(new URL(window.location.href));
-    const query = url.searchParams.toString();
-    const page_path = query ? `${pathname}?${query}` : pathname;
+    url.pathname = pathname.replace(
+      /^(\/dashboard\/history)\/[^/]+$/,
+      "$1/report",
+    );
+    const page_path = url.pathname + url.search;
 
     // Sent as a plain event, not a repeated `config` call, so it flows
     // through whatever was configured at load time - including the

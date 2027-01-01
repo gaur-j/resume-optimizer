@@ -11,7 +11,7 @@ const APP_URL =
 // with "now" (the build time) makes the date change on every deploy even when
 // no page changed, and Google learns to ignore it. Bump this ONLY when the
 // content of the pages actually changes.
-const CONTENT_LAST_MODIFIED = new Date("2026-11-15");
+const CONTENT_LAST_MODIFIED = new Date("2026-12-30");
 
 interface Slug {
   slug: string;
@@ -41,7 +41,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     (role) => ({
       url: `${APP_URL}${ROLE_PATH}/${role.slug}`,
       lastModified,
-    })
+    }),
   );
 
   // 3. Industry pages: only the real industry sectors. The other entries in

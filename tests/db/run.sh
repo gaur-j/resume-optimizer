@@ -92,6 +92,7 @@ done
 
 echo "== security tests"
 run -f tests/db/security.test.sql
+run -f tests/db/growth.test.sql
 
 echo "== concurrency test"
 bash tests/db/race.sh

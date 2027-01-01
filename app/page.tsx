@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { InviteNotice } from "@/components/marketing/InviteNotice";
 import type { Metadata } from "next";
 import {
   CheckIcon,
@@ -27,7 +29,7 @@ const FAQS = [
   },
   {
     q: "Is there really no score cap or hidden fee?",
-    a: "Your 3 free scans are genuinely free — no card required. After that, you pay only for the scans you use, with no recurring subscription.",
+    a: "Your 3 free scans are genuinely free — no card required. After that, buy a one-time scan pack or choose an optional monthly plan in Settings.",
   },
   {
     q: "How is this different from just using ChatGPT?",
@@ -156,6 +158,9 @@ export default function Home() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
         />
+        <Suspense fallback={null}>
+          <InviteNotice />
+        </Suspense>
 
         {/* Navigation */}
         <nav className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md supports-backdrop-filter:bg-background/75">
@@ -211,8 +216,9 @@ export default function Home() {
               </h1>
 
               <p className="mx-auto mt-4 max-w-xl text-pretty text-sm leading-relaxed text-muted-foreground sm:mx-0 sm:mt-5 sm:text-lg sm:leading-7">
-                Upload your resume and a job description. Get a real ATS score,
-                missing keywords, and AI-rewritten bullets — in under 2 minutes.
+                Preview your ATS score and keyword counts without signing up.
+                Create a free account to see missing keywords and AI bullet
+                rewrites.
               </p>
 
               <div className="mt-7 flex flex-col items-stretch gap-3 sm:mt-8 sm:flex-row sm:items-center sm:justify-start">
@@ -221,12 +227,12 @@ export default function Home() {
                   className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-md transition-colors hover:bg-primary/90"
                 >
                   <FileSearch className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Check My Resume — Free
+                  Preview my ATS score
                 </a>
               </div>
 
               <p className="mt-4 text-xs text-muted-foreground sm:text-sm">
-                3 free scans · No card required · Results in ~2 minutes
+                3 free full scans with signup · No card required
               </p>
             </div>
 
@@ -423,7 +429,8 @@ export default function Home() {
                 Simple, honest pricing
               </h2>
               <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-                No subscriptions. Pay only when you need more scans.
+                Buy scans once with no auto-renewal. Optional monthly plans are
+                available in Settings.
               </p>
             </div>
 

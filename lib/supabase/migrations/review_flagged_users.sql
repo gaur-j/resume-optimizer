@@ -9,7 +9,7 @@
 --
 -- Ledger rule used below: every account starts with 3 free credits, +N for
 -- each successful payment, -1 for each scan stored. So:
---     expected credits = 3 + credits bought - scans used
+--     expected credits = 3 + credits bought + referral bonuses - scans used
 -- (A failed scan is refunded, so it nets out to zero.) "unexplained" credits
 -- are the difference between that and what the account actually holds.
 -- ============================================================
@@ -21,8 +21,8 @@ SELECT
   u.created_at                                      AS signed_up,
   u.updated_at                                      AS row_last_changed,
   u.scan_credits                                    AS credits_now,
-  3 + COALESCE(p.credits_bought, 0) - COALESCE(s.scans_used, 0) AS credits_expected,
-  u.scan_credits - (3 + COALESCE(p.credits_bought, 0) - COALESCE(s.scans_used, 0)) AS unexplained_credits,
+  3 + COALESCE(p.credits_bought, 0) + bonus.n - COALESCE(s.scans_used, 0) AS credits_expected,
+  u.scan_credits - (3 + COALESCE(p.credits_bought, 0) + bonus.n - COALESCE(s.scans_used, 0)) AS unexplained_credits,
   u.total_paid_scans                                AS paid_scans_recorded,
   COALESCE(p.credits_bought, 0)                     AS paid_scans_in_payments,
   u.total_spent_inr                                 AS spent_inr_recorded,
@@ -30,6 +30,10 @@ SELECT
   COALESCE(s.scans_used, 0)                         AS scans_used,
   COALESCE(p.pending, 0)                            AS pending_payments
 FROM public.users u
+CROSS JOIN LATERAL (
+  SELECT count(*) n FROM public.referrals r
+  WHERE r.status = 'rewarded' AND u.id IN (r.referrer_id,r.referred_id)
+) bonus
 LEFT JOIN (
   SELECT user_id,
          SUM(scan_credits_granted) FILTER (WHERE status = 'success') AS credits_bought,

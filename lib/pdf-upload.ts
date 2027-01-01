@@ -58,14 +58,14 @@ export function jsonError(message: string, status: number) {
 
 export async function handlePdfUpload(
   request: NextRequest,
-  options: PdfUploadOptions
+  options: PdfUploadOptions,
 ): Promise<NextResponse> {
   const { messages } = options;
 
   try {
     const formData = await readLimitedFormData(
       request,
-      MAX_PDF_BYTES + MULTIPART_OVERHEAD_BYTES
+      MAX_PDF_BYTES + MULTIPART_OVERHEAD_BYTES,
     );
     const file = formData.get("file");
 
@@ -90,7 +90,7 @@ export async function handlePdfUpload(
     let extractedText: string;
 
     try {
-      extractedText = await extractTextFromPDF(Buffer.from(bytes));
+      extractedText = await extractTextFromPDF(bytes);
     } catch (error) {
       console.error(options.extractionLogLabel, error);
 

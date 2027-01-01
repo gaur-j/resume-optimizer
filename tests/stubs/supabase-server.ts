@@ -18,7 +18,11 @@ export interface TestState {
   failQueries: boolean;
   /** Fake result for auth.exchangeCodeForSession. */
   exchange: {
-    user: { created_at: string; last_sign_in_at: string } | null;
+    user: {
+      created_at: string;
+      last_sign_in_at: string;
+      email_confirmed_at?: string;
+    } | null;
     error: unknown;
   };
 }
@@ -61,7 +65,7 @@ export async function createServerSupabaseClient() {
       thenable(
         state.limiterAllows
           ? { allowed: true, retry_after_seconds: 0 }
-          : { allowed: false, retry_after_seconds: 42 }
+          : { allowed: false, retry_after_seconds: 42 },
       ),
     from: () => ({
       select: () => ({
@@ -69,7 +73,7 @@ export async function createServerSupabaseClient() {
           single: async () => {
             if (state.failQueries)
               throw new Error(
-                "connect ECONNREFUSED 10.0.0.5:5432 password=hunter2"
+                "connect ECONNREFUSED 10.0.0.5:5432 password=hunter2",
               );
             return {
               data: { subscription_status: state.subscriptionStatus },

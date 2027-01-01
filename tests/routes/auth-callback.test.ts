@@ -7,7 +7,7 @@ const ORIGIN = "http://localhost";
 
 async function callback(
   next: string | null,
-  extra: Record<string, string> = {}
+  extra: Record<string, string> = {},
 ) {
   const url = new URL(`${ORIGIN}/auth/callback`);
   url.searchParams.set("code", "abc");
@@ -28,6 +28,24 @@ afterEach(() => {
 });
 
 describe("/auth/callback", () => {
+  test("counts a delayed email confirmation once, excluding later logins", async () => {
+    testState().exchange.user = {
+      created_at: "2026-01-01T00:00:00Z",
+      email_confirmed_at: "2026-01-01T01:00:00Z",
+      last_sign_in_at: "2026-01-01T01:00:01Z",
+    };
+    const confirmed = await callback(null, { provider: "email" });
+    assert.equal(confirmed.searchParams.get("new_user"), "1");
+    assert.equal(confirmed.searchParams.get("method"), "email");
+    testState().exchange.user!.last_sign_in_at = "2026-01-03T01:00:00Z";
+    assert.equal(
+      (await callback(null, { provider: "email" })).searchParams.has(
+        "new_user",
+      ),
+      false,
+    );
+  });
+
   const attacks = [
     "@evil.com",
     ".evil.com",
@@ -50,7 +68,7 @@ describe("/auth/callback", () => {
       assert.equal(
         location.host,
         "localhost",
-        `${JSON.stringify(attack)} -> ${location.href}`
+        `${JSON.stringify(attack)} -> ${location.href}`,
       );
       assert.equal(location.protocol, "http:");
     }

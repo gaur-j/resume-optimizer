@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  applyReview,
+  editableLines,
+  reviewReducer,
+  startReview,
+} from "@/lib/resume-edits";
+import { useMemo, useReducer, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -20,14 +26,17 @@ import type {
 
 import ExportResumeButton from "./ExportResumeButton";
 import SuggestedChanges from "./SuggestedChanges";
+import { Reminder } from "./Reminder";
+import { ResumeVersions } from "./ResumeVersions";
+import { ScoreCard } from "./ScoreCard";
 import { FeedbackBar } from "./FeedbackBar";
 
 interface ResultsPanelProps {
+  scanId: string;
+  previousScore?: number;
   atsAnalysis: ATSAnalysis;
   bulletRewrites: BulletRewrite[];
   tailoredResume: TailoredResume;
-  acceptedResume?: TailoredResume | null;
-  onAcceptSuggestion?: (bulletIndex: number, selected: string) => void;
   totalSuggestionsAvailable?: number;
   suggestionLimit: number;
   subscriptionPlan?: string | null;
@@ -70,19 +79,27 @@ function scoreDescription(score: number) {
 }
 
 export function ResultsPanel({
+  scanId,
+  previousScore,
   atsAnalysis,
   bulletRewrites,
   tailoredResume,
-  acceptedResume,
-  onAcceptSuggestion,
   totalSuggestionsAvailable,
   suggestionLimit,
   subscriptionPlan,
   onUpgradeClick,
 }: ResultsPanelProps) {
+  const [showAllMatches, setShowAllMatches] = useState(false);
   const [copiedResume, setCopiedResume] = useState(false);
 
-  const activeResume = acceptedResume ?? tailoredResume;
+  const [review, dispatch] = useReducer(reviewReducer, null, () =>
+    startReview(tailoredResume, bulletRewrites),
+  );
+  const activeResume = useMemo(
+    () => applyReview(tailoredResume, review),
+    [tailoredResume, review],
+  );
+  const hasEdits = activeResume !== tailoredResume;
 
   const circumference = 2 * Math.PI * 45;
   const score = Math.max(0, Math.min(100, atsAnalysis.overall_score));
@@ -228,7 +245,7 @@ export function ResultsPanel({
 
                     <p
                       className={`mt-1 text-xl font-semibold ${scoreColor(
-                        value
+                        value,
                       )}`}
                     >
                       {value}
@@ -240,6 +257,19 @@ export function ResultsPanel({
           </div>
         </div>
       </section>
+      <ResumeVersions
+        scanId={scanId}
+        resume={tailoredResume}
+        suggestions={bulletRewrites}
+        review={review}
+        restore={(choices) => dispatch({ type: "restore", review: choices })}
+      />
+      <Reminder
+        scanId={scanId}
+        pending={review.filter((item) => item.status === "pending").length}
+      />
+      <ScoreCard score={score} previous={previousScore} />
+
       <FeedbackBar overallScore={atsAnalysis.overall_score} />
       {/* =========================================================
       KEYWORD MATCH
@@ -271,36 +301,6 @@ export function ResultsPanel({
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <div>
             <div className="mb-3 flex items-center gap-2">
-              <CheckCircle2
-                className="h-4 w-4 text-approved"
-                aria-hidden="true"
-              />
-
-              <h3 className="text-sm font-semibold text-foreground">
-                Matched keywords
-              </h3>
-            </div>
-
-            {atsAnalysis.matched_keywords.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {atsAnalysis.matched_keywords.map((keyword, index) => (
-                  <span
-                    key={`${keyword}-${index}`}
-                    className="rounded-full border border-approved/25 bg-approved/10 px-2.5 py-1 text-xs font-medium text-approved"
-                  >
-                    {keyword}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No strong keyword matches were detected.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-3 flex items-center gap-2">
               <TriangleAlert
                 className="h-4 w-4 text-correction"
                 aria-hidden="true"
@@ -316,7 +316,7 @@ export function ResultsPanel({
                 {atsAnalysis.missing_keywords.map((keyword, index) => (
                   <span
                     key={`${keyword}-${index}`}
-                    className="rounded-full border border-correction/25 bg-correction/10 px-2.5 py-1 text-xs font-medium text-correction"
+                    className="break-all rounded-full border border-correction/25 bg-correction/10 px-2.5 py-1 text-xs font-medium text-correction"
                   >
                     {keyword}
                   </span>
@@ -325,6 +325,48 @@ export function ResultsPanel({
             ) : (
               <p className="text-sm text-approved">
                 No significant keyword gaps detected.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-3 flex items-center gap-2">
+              <CheckCircle2
+                className="h-4 w-4 text-approved"
+                aria-hidden="true"
+              />
+
+              <h3 className="text-sm font-semibold text-foreground">
+                Matched keywords
+              </h3>
+            </div>
+
+            {atsAnalysis.matched_keywords.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {atsAnalysis.matched_keywords
+                  .slice(0, showAllMatches ? undefined : 8)
+                  .map((keyword, index) => (
+                    <span
+                      key={`${keyword}-${index}`}
+                      className="break-all rounded-full border border-approved/25 bg-approved/10 px-2.5 py-1 text-xs font-medium text-approved"
+                    >
+                      {keyword}
+                    </span>
+                  ))}
+                {atsAnalysis.matched_keywords.length > 8 && (
+                  <button
+                    type="button"
+                    aria-expanded={showAllMatches}
+                    className="rounded px-2 text-xs font-medium underline"
+                    onClick={() => setShowAllMatches(!showAllMatches)}
+                  >
+                    {showAllMatches ? "Show fewer matches" : "Show all matches"}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No strong keyword matches were detected.
               </p>
             )}
           </div>
@@ -345,7 +387,9 @@ export function ResultsPanel({
             </p>
           </div>
 
-          <div className={`mt-6 grid gap-4 ${criticalCount > 0 && quickWinCount > 0 ? "lg:grid-cols-2" : "grid-cols-1"}`}>
+          <div
+            className={`mt-6 grid gap-4 ${criticalCount > 0 && quickWinCount > 0 ? "lg:grid-cols-2" : "grid-cols-1"}`}
+          >
             {criticalCount > 0 && (
               <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 sm:p-5">
                 <div className="flex items-center gap-2">
@@ -414,9 +458,9 @@ export function ResultsPanel({
             suggestionLimit={suggestionLimit}
             subscriptionPlan={subscriptionPlan}
             onUpgradeClick={onUpgradeClick}
-            onAccept={(index, selected) =>
-              onAcceptSuggestion?.(index, selected)
-            }
+            review={review}
+            dispatch={dispatch}
+            lines={editableLines(tailoredResume)}
           />
         </section>
       )}
@@ -435,18 +479,14 @@ export function ResultsPanel({
             </div>
 
             <p className="mt-2 max-w-2xl text-sm leading-5 text-muted-foreground">
-              {acceptedResume
+              {hasEdits
                 ? "This version includes the suggestions you accepted."
                 : "This version includes ATS-focused keyword improvements while preserving your original experience."}
             </p>
           </div>
 
           <div className="flex w-full shrink-0 flex-wrap items-start gap-2 sm:w-auto sm:justify-end">
-            <ExportResumeButton
-              acceptedResume={activeResume}
-              filename={undefined}
-              onUpgradeClick={onUpgradeClick}
-            />
+            <ExportResumeButton acceptedResume={activeResume} />
 
             <button
               type="button"
@@ -500,7 +540,7 @@ export function ResultsPanel({
               Resume text
             </p>
 
-            {acceptedResume && (
+            {hasEdits && (
               <span className="text-xs text-approved">
                 Accepted edits applied
               </span>

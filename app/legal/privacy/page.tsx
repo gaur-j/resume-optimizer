@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-muted-foreground">
-          Last updated: 26 July 2026
+           Last updated: 30 December 2026
         </p>
       </div>
 
@@ -57,8 +57,9 @@ export default function PrivacyPolicyPage() {
             <span className="text-foreground font-medium">
               Usage and scan data:
             </span>{" "}
-            your ATS scores, scan history, and remaining scan credits, so your
-            dashboard can show past results.
+            your ATS scores, job titles, scan history, saved version names and
+            edit choices, and remaining scan credits. For successful invitations
+            we record both account IDs to award each bonus once.
           </li>
           <li>
             <span className="text-foreground font-medium">Payment data:</span>{" "}
@@ -150,8 +151,16 @@ export default function PrivacyPolicyPage() {
         </h2>
         <p className="text-muted-foreground leading-relaxed">
           We use essential cookies to keep you signed in and to maintain your
-          session securely. We do not use third-party advertising or tracking
-          cookies.
+          session securely. Opening an invitation sets a cookie in this browser
+          for up to seven days to credit the first eligible scan. When enabled,
+          Google Analytics uses cookies to measure page visits and actions such
+          as uploads, signups, scans, rewrite choices and exports.
+        </p>
+        <p className="text-muted-foreground leading-relaxed">
+          Your browser creates score cards and calendar reminders on request.
+          Score cards contain scores without your resume. Calendar files include
+          a link to your report that requires sign-in. Sharing a resume PDF sends
+          the full document to the destination you choose.
         </p>
       </section>
 

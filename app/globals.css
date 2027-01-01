@@ -85,14 +85,14 @@
   --ring: var(--primary);
   --success: oklch(0.64 0.17 155);
   --success-foreground: oklch(0.24 0.06 155);
-  --warning: oklch(0.74 0.15 85);
+  --warning: oklch(0.48 0.09 75);
   --warning-foreground: oklch(0.3 0.06 85);
   --info: oklch(0.63 0.17 235);
   --info-foreground: oklch(0.24 0.04 235);
   --destructive: oklch(0.62 0.22 28);
   --destructive-foreground: oklch(0.99 0 0);
-  --approved: oklch(0.65 0.17 155);
-  --correction: oklch(0.62 0.2 25);
+  --approved: oklch(0.46 0.11 155);
+  --correction: oklch(0.5 0.17 25);
   --chart-1: oklch(0.63 0.22 255);
   --chart-2: oklch(0.65 0.17 180);
   --chart-3: oklch(0.64 0.18 305);
@@ -110,8 +110,10 @@
   --shadow-sm: 0 2px 8px rgb(15 23 42 / 0.05);
   --shadow-md: 0 8px 24px rgb(15 23 42 / 0.08);
   --shadow-lg: 0 16px 40px rgb(15 23 42 / 0.1);
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -12px rgb(15 23 42 / 0.14);
-  --shadow-glow: 0 18px 50px -18px color-mix(in oklab, var(--primary) 55%, transparent);
+  --shadow-card:
+    0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -12px rgb(15 23 42 / 0.14);
+  --shadow-glow: 0 18px 50px -18px
+    color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
 .dark {
@@ -164,32 +166,150 @@
 }
 
 @layer base {
-  *, *::before, *::after { border-color: var(--border); outline-color: var(--ring); }
-  html { @apply font-sans; font-size: 16px; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-  body { @apply bg-background text-foreground antialiased; min-height: 100vh; line-height: 1.55; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; text-rendering: optimizeLegibility; background-color: var(--background); }
-  button, input, textarea, select { font: inherit; }
-  button, [role="button"] { -webkit-tap-highlight-color: transparent; }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  ::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); color: var(--foreground); }
-  .dark ::selection { background: color-mix(in oklab, var(--primary) 32%, transparent); }
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+    outline-color: var(--ring);
+  }
+  html {
+    @apply font-sans;
+    font-size: 16px;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    min-height: 100vh;
+    line-height: 1.55;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+    background-color: var(--background);
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+  .dark ::selection {
+    background: color-mix(in oklab, var(--primary) 32%, transparent);
+  }
 }
 /* No global transitions: motion is opt-in. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
-html { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); background-clip: padding-box; }
-.surface { background: var(--card); border: 1px solid var(--border); }
-.surface-muted { background: var(--secondary); border: 1px solid var(--border); }
-.text-balance { text-wrap: balance; }
-.text-pretty { text-wrap: pretty; }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes fill { from { width: 0; } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes scale-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-@utility skeleton { background: linear-gradient(90deg, var(--muted) 25%, var(--secondary) 50%, var(--muted) 75%); background-size: 200% 100%; animation: var(--animate-shimmer); border-radius: var(--radius-md); }
-@utility text-gradient { background: linear-gradient(120deg, var(--primary), var(--chart-3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+  background-clip: padding-box;
+}
+.surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.surface-muted {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+}
+.text-balance {
+  text-wrap: balance;
+}
+.text-pretty {
+  text-wrap: pretty;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fill {
+  from {
+    width: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 25%,
+    var(--secondary) 50%,
+    var(--muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: var(--radius-md);
+}
+@utility text-gradient {
+  background: linear-gradient(120deg, var(--primary), var(--chart-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

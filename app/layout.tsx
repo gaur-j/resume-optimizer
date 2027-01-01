@@ -37,6 +37,7 @@ export const metadata: Metadata = {
   icons: {
     icon: "/site.svg",
     shortcut: "/site.svg",
+    apple: "/app-icon/192",
   },
   title: {
     default: "Free ATS Resume Checker & Score | Get Resume AI",
